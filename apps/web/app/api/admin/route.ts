@@ -1,0 +1,4 @@
+import {dashboard,requirePreview,updateProduct,updateOrder} from '@/lib/store';
+export const dynamic='force-dynamic';
+export async function GET(){try{return Response.json(await dashboard(),{headers:{'Cache-Control':'no-store'}});}catch{return Response.json({error:'This dashboard is available only in the local preview.'},{status:403});}}
+export async function PATCH(request:Request){try{requirePreview();const origin=request.headers.get('origin');if(origin&&origin!==new URL(request.url).origin)return Response.json({error:'Invalid request origin.'},{status:403});const input=await request.json();if(input.type==='product')return Response.json(await updateProduct(input));if(input.type==='order')return Response.json(await updateOrder(input));return Response.json({error:'Unknown update.'},{status:400});}catch(error){return Response.json({error:error instanceof Error?error.message:'Update failed.'},{status:400});}}

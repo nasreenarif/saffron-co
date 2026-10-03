@@ -1,0 +1,2 @@
+import {createOrder,requirePreview} from '@/lib/store';
+export async function POST(request:Request){try{requirePreview();if(Number(request.headers.get('content-length')||0)>16000)return Response.json({error:'Request too large.'},{status:413});const input=await request.json();return Response.json(await createOrder(input),{status:201});}catch(error){return Response.json({error:error instanceof Error?error.message:'Unable to create preview order.'},{status:400});}}
