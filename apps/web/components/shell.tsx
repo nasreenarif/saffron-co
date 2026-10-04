@@ -76,6 +76,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Link>
         </nav>
         <div className="header-actions">
+          <Link href="/account" className="account-link">
+            Sign in / Account
+          </Link>
           <button
             className="bag-button"
             aria-label={`Open shopping bag, ${count} items`}

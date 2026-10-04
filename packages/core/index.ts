@@ -1,3 +1,5 @@
+import { addressRules } from "./address.ts";
+export { countries, addressRules, canDeliver } from "./address.ts";
 export type Category = "Face wash" | "Serum";
 export type Product = {
   id: string;
@@ -123,6 +125,10 @@ export const money = (paisa: number) =>
   `Rs. ${new Intl.NumberFormat("en-PK", { minimumFractionDigits: paisa % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(paisa / 100)}`;
 export type CartLine = { productId: string; quantity: number };
 export type Customer = {
+  country?: string;
+  addressLine2?: string;
+  region?: string;
+  postalCode?: string;
   name: string;
   email: string;
   phone: string;
@@ -130,6 +136,7 @@ export type Customer = {
   city: string;
 };
 export type Order = {
+  customerId?: string;
   id: string;
   reference: string;
   createdAt: string;
@@ -329,6 +336,10 @@ export function validateCustomer(input: unknown): Customer {
     phone: get("phone").replace(/[\s()-]/g, ""),
     address: get("address"),
     city: get("city"),
+    country: record.country === undefined ? "PK" : get("country"),
+    region: get("region"),
+    addressLine2: get("addressLine2"),
+    postalCode: get("postalCode"),
   };
   if (customer.name.length < 2 || customer.name.length > 80)
     throw new Error("Enter a name between 2 and 80 characters.");
@@ -337,7 +348,38 @@ export function validateCustomer(input: unknown): Customer {
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)
   )
     throw new Error("Enter a valid email address.");
-  if (!/^(\+92|0)3\d{9}$/.test(customer.phone))
+  const rules = addressRules(customer.country);
+  if (!rules) throw new Error("Select a country.");
+  if (record.country !== undefined && rules.regionRequired && !customer.region)
+    throw new Error("Enter your " + rules.region.toLowerCase() + ".");
+  if (
+    customer.region.length > 80 ||
+    customer.addressLine2.length > 150 ||
+    customer.postalCode.length > 20
+  )
+    throw new Error("Check your address fields.");
+  if (
+    rules.regions.length &&
+    customer.region &&
+    !(rules.regions as readonly string[]).includes(customer.region)
+  )
+    throw new Error("Choose a valid region.");
+  if (rules.postalRequired && !customer.postalCode)
+    throw new Error("Enter your " + rules.postal.toLowerCase() + ".");
+  if (
+    customer.postalCode &&
+    customer.country === "PK" &&
+    !/^\d{5}$/.test(customer.postalCode)
+  )
+    throw new Error("Enter a five-digit postal code.");
+  if (
+    customer.country === "US" &&
+    !/^\d{5}(-\d{4})?$/.test(customer.postalCode)
+  )
+    throw new Error("Enter a valid ZIP code.");
+  if (customer.country !== "PK" && !/^\+[1-9]\d{7,14}$/.test(customer.phone))
+    throw new Error("Use an international phone number with its country code.");
+  if (customer.country === "PK" && !/^(\+92|0)3\d{9}$/.test(customer.phone))
     throw new Error("Enter a Pakistani mobile number, such as 03001234567.");
   if (customer.address.length < 8 || customer.address.length > 300)
     throw new Error("Enter your complete street address.");

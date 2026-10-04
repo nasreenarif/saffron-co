@@ -7,8 +7,9 @@ The code contains a local development adapter and a Supabase production adapter.
 1. Create a project in the business owner's account. Keep database and service-role credentials private.
 2. Apply migrations in numerical order from `supabase/migrations`. They create RLS-protected catalog/order tables, staff roles, inventory transactions, notification jobs, audit events and rate-limit storage.
 3. Optionally run `supabase/seed.sql` for the starter catalog. Seed products are visible but unapproved. It does not overwrite existing products. Ingredient fields are intentionally empty.
-4. Create/invite the owner's account in Supabase Authentication. Add its UUID to `public.staff` with role `owner` using the database console. Public signup does not grant staff access. Never expose the service-role key to a browser or mobile app.
-5. Test login on staging. The server verifies the user with Supabase and checks staff membership on every admin request. Cookies are HttpOnly, SameSite Strict and Secure in production; sessions expire after at most one hour. Password resets and staff invitations are managed by the owner through Supabase.
+4. Customer accounts use Supabase Authentication with email confirmation. Add the deployed `/account` URL to the provider's allowed redirect URLs, and configure a verified email sender before enabling public sign-up. Customer profiles and orders are owner-scoped; public sign-up does not grant staff access.
+5. Create/invite the owner's account in Supabase Authentication. Add its UUID to `public.staff` with role `owner` using the database console. Never expose the service-role key to a browser or mobile app.
+6. Test customer sign-up, email confirmation, sign-in, saved addresses, guest checkout and signed-in checkout on staging. Test staff login separately. Cookies are HttpOnly, SameSite Strict and Secure in production; sessions expire after at most one hour.
 
 ## Website hosting
 
@@ -26,7 +27,7 @@ Configure a scheduler to GET `/api/notifications` with `Authorization: Bearer <C
 
 ## Launch approval
 
-In the dashboard, replace concept imagery and product descriptions as needed. Enter supplier-verified ingredients, directions and precautions, then approve each sellable product. Hidden products cannot be ordered. Configure support contacts, delivery areas/timeframes, fees, returns, privacy and purchase terms. Check the actual policies with the business owner; the app does not generate legal promises.
+In the dashboard, replace concept imagery and product descriptions as needed. Enter supplier-verified ingredients, directions and precautions, then approve each sellable product. Hidden products cannot be ordered. Configure support contacts, delivery areas/timeframes, fees, returns, privacy and purchase terms. Pakistan is the only enabled delivery country initially; additional country rules are present but must be reviewed before enabling them. Check the actual policies with the business owner; the app does not generate legal promises.
 
 Enable the dashboard's ordering setting and set `LAUNCH_APPROVED=true` only when services and fulfilment are ready. Production orders require both gates and approved product details. Cash on delivery is the implemented method. Online payment collection is not implemented; it needs an approved merchant account and tested, signed callbacks. Courier labels/bookings are handled outside the app; staff enter courier and tracking numbers.
 

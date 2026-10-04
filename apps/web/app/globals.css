@@ -2177,3 +2177,5 @@ details p {
     padding: 18px;
   }
 }
+
+.address-fields{border:0;padding:0;margin:12px 0;display:grid;gap:18px;min-width:0}.address-fields legend{font:28px Georgia;margin-bottom:18px}.address-fields select{width:100%;padding:13px;background:#fffdf7;border:1px solid #d8d4c5}.account-link{font-size:12px;white-space:nowrap}.account-tabs{display:flex;gap:12px;margin:24px 0}.account-box{max-width:620px;margin:auto}.account-orders{display:grid;gap:16px;margin-top:24px}@media(max-width:760px){.account-link{font-size:10px}.header-actions{gap:5px}.site-header{gap:8px}.wordmark{font-size:30px}}

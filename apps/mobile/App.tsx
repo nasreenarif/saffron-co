@@ -23,6 +23,9 @@ import {
   quote,
   validateCustomer,
   defaultSettings,
+  countries,
+  addressRules,
+  canDeliver,
   type Product,
   type CartLine,
   type Customer,
@@ -76,6 +79,10 @@ export default function App() {
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [customer, setCustomer] = useState<Customer>({
+      country: "",
+      region: "",
+      postalCode: "",
+      addressLine2: "",
       name: "",
       email: "",
       phone: "",
@@ -186,7 +193,7 @@ export default function App() {
   }
   async function checkout() {
     if (busy) return;
-    if (!API || mode === "coming-soon") {
+    if (!API || mode === "coming-soon" || !canDeliver(customer.country)) {
       setError("Ordering is not available yet.");
       return;
     }
@@ -444,8 +451,59 @@ export default function App() {
           >
             <Text style={s.title}>Make it yours.</Text>
             <Text style={s.intro}>Guest checkout · Pakistan.</Text>
-            {(["name", "email", "phone", "city", "address"] as const).map(
-              (key) => (
+            <Text style={s.fieldLabel}>Select country</Text>
+            <View style={[s.filters, { flexWrap: "wrap" }]}>
+              {countries.map((c) => (
+                <Pressable
+                  key={c.code}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: customer.country === c.code }}
+                  style={[
+                    s.filter,
+                    customer.country === c.code && s.activeFilter,
+                  ]}
+                  onPress={() =>
+                    setCustomer({
+                      ...customer,
+                      country: c.code,
+                      region: "",
+                      postalCode: "",
+                      address: "",
+                      addressLine2: "",
+                      city: "",
+                    })
+                  }
+                >
+                  <Text
+                    style={{
+                      color: customer.country === c.code ? "white" : "#393b2e",
+                    }}
+                  >
+                    {c.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            {!!customer.country && !canDeliver(customer.country) && (
+              <Text style={s.error}>
+                Delivery is currently available in Pakistan only.
+              </Text>
+            )}
+            {!!customer.country &&
+              (
+                [
+                  "address",
+                  "addressLine2",
+                  "city",
+                  "region",
+                  ...(addressRules(customer.country)?.postal
+                    ? ["postalCode" as const]
+                    : []),
+                  "name",
+                  "email",
+                  "phone",
+                ] as const
+              ).map((key) => (
                 <View key={key}>
                   <Text style={s.fieldLabel}>
                     {
@@ -454,7 +512,13 @@ export default function App() {
                         email: "Email address",
                         phone: "Mobile number",
                         city: "City",
-                        address: "Complete street address",
+                        address: "Street address",
+                        addressLine2: "Apartment / building (optional)",
+                        region:
+                          addressRules(customer.country)?.region || "Region",
+                        postalCode:
+                          addressRules(customer.country)?.postal ||
+                          "Postal code",
                       }[key]
                     }
                   </Text>
@@ -479,8 +543,7 @@ export default function App() {
                     }
                   />
                 </View>
-              ),
-            )}
+              ))}
             <View style={s.summary}>
               <Text style={s.productName}>Cash on delivery</Text>
               <Text style={s.small}>Pay when your order arrives.</Text>
@@ -508,6 +571,16 @@ export default function App() {
             </Text>
           </ScrollView>
         </KeyboardAvoidingView>
+      )}
+      {!!API && (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL(`${API}/account`)}
+        >
+          <Text style={[s.bagLink, { textAlign: "center" }]}>
+            Sign in / Create account ↗
+          </Text>
+        </Pressable>
       )}
       <View style={s.bottomNav}>
         {(["Shop", "Bag"] as const).map((t) => (

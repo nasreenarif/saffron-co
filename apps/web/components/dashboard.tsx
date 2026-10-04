@@ -572,7 +572,12 @@ function OrderEditor({
       <details>
         <summary>Manage order</summary>
         <p>
-          {o.customer.address}, {o.customer.city}
+          {o.customer.address}
+          {o.customer.addressLine2 && <>, {o.customer.addressLine2}</>},{" "}
+          {o.customer.city}
+          {o.customer.region && <>, {o.customer.region}</>}
+          {o.customer.postalCode && <> {o.customer.postalCode}</>}
+          {o.customer.country && <> · {o.customer.country}</>}
         </p>
         <p>
           {o.customer.phone} · {o.customer.email}

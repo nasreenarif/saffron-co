@@ -14,7 +14,8 @@ Routes: storefront `/`, collection `/shop`, product pages `/products/[slug]`, ch
 - Dashboard product creation/editing, photo URLs with packaging-art fallback, ingredient/direction/precaution fields, visibility and verification controls.
 - Editable delivery fees, free-delivery threshold, support contact and business policies.
 - Local development storage and a Supabase production adapter.
-- Staff password sign-in, server-verified staff authorization, secure production cookies, origin checks, payload limits and rate limiting.
+- Separate customer sign-up/sign-in, saved delivery addresses and owner-scoped order history, alongside staff password sign-in and server-verified staff authorization.
+- Country-first delivery forms with Pakistan enabled initially and structured address fields ready for additional countries.
 - Atomic PostgreSQL COD ordering with inventory locks, trusted prices, reviewed-total checks and idempotent retries.
 - Order transitions, courier/tracking details, private customer tracking links, and stock restoration on cancellation.
 - Transactional notification queue, Resend adapter, post-response dispatch, retry endpoint and audit events.
@@ -24,7 +25,7 @@ The development dashboard is accessible locally for building/testing. Deployed a
 
 ## Production setup
 
-Follow [DEPLOYMENT.md](DEPLOYMENT.md). Supabase, hosting, email delivery, scheduler and monitoring are not provisioned yet. Apply both migrations and optionally the starter seed. Set server secrets through the provider's environment controls.
+Follow [DEPLOYMENT.md](DEPLOYMENT.md). Supabase, hosting, email delivery, scheduler and monitoring are not provisioned yet. Apply all numbered migrations and optionally the starter seed. Set server secrets through the provider's environment controls.
 
 Products start unapproved, with no ingredient text. The owner must enter supplier-verified information. Production ordering requires configured services, completed support/delivery/policies, the dashboard ordering switch, and `LAUNCH_APPROVED=true`.
 

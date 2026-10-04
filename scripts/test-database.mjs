@@ -12,6 +12,7 @@ await db.exec(
 for (const file of [
   "0001_store_foundation.sql",
   "0002_commerce_operations.sql",
+  "0003_customer_accounts.sql",
 ])
   await db.exec(
     (await readFile("supabase/migrations/" + file, "utf8")).replace(
@@ -159,6 +160,7 @@ assert.equal(
 );
 const jobs = (await db.query("select * from claim_notifications()")).rows;
 assert.equal(jobs.length, 2);
+assert.ok(jobs.some((job) => job.event === "confirmation"));
 assert.equal(
   (await db.query("select * from claim_notifications()")).rows.length,
   0,

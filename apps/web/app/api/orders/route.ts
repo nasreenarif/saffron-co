@@ -1,4 +1,5 @@
 import { createOrder } from "@/lib/store";
+import { customerUser } from "@/lib/customer-accounts";
 import { after } from "next/server";
 import { sendNotifications } from "@/lib/notifications";
 import {
@@ -12,7 +13,14 @@ export async function POST(request: Request) {
     checkOrigin(request);
     await rateLimit(request, "checkout", 20);
     const input = await readJson(request, 16000);
-    const order = await createOrder(input);
+    const user = await customerUser();
+    const order = await createOrder({
+      ...input,
+      customerId: user?.id,
+      customer: user
+        ? { ...input.customer, email: user.email }
+        : input.customer,
+    });
     after(async () => {
       await sendNotifications().catch(() =>
         console.error("Notification delivery deferred."),

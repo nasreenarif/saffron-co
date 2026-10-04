@@ -91,16 +91,25 @@ export async function createOrder(input: {
   lines: CartLine[];
   idempotencyKey: string;
   expectedTotal?: number;
+  customerId?: string;
 }) {
   requirePreview();
   const customer = validateCustomer(input.customer);
+  if (customer.country !== "PK")
+    throw new Error("Delivery is currently available in Pakistan only.");
   if (
     typeof input.idempotencyKey !== "string" ||
     !/^[a-zA-Z0-9-]{16,80}$/.test(input.idempotencyKey)
   )
     throw new Error("Refresh checkout and try again.");
   const fingerprint = createHash("sha256")
-    .update(JSON.stringify({ customer, lines: input.lines }))
+    .update(
+      JSON.stringify({
+        customer,
+        customerId: input.customerId || null,
+        lines: input.lines,
+      }),
+    )
     .digest("hex");
   return transaction((state) => {
     const existing = state.orders.find(
@@ -135,6 +144,7 @@ export async function createOrder(input: {
       createdAt: new Date().toISOString(),
       customer,
       ...totals,
+      customerId: input.customerId,
       status: "New",
       paymentMethod: "cod",
       demo: true,

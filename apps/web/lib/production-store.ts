@@ -125,12 +125,15 @@ export async function remoteCreateOrder(input: {
   lines: CartLine[];
   idempotencyKey: string;
   expectedTotal?: number;
+  customerId?: string;
 }) {
   if (!launchConfigured())
     throw new Error("Our store is getting ready. Ordering will open soon.");
   if (!Number.isSafeInteger(input.expectedTotal))
     throw new Error("Refresh checkout to confirm your order total.");
   const customer = validateCustomer(input.customer);
+  if (customer.country !== "PK")
+    throw new Error("Delivery is currently available in Pakistan only.");
   if (
     typeof input.idempotencyKey !== "string" ||
     !/^[a-zA-Z0-9-]{16,80}$/.test(input.idempotencyKey)
@@ -146,19 +149,22 @@ export async function remoteCreateOrder(input: {
     .map((l) => ({ productId: l.productId, quantity: l.quantity }))
     .sort((a, b) => a.productId.localeCompare(b.productId));
   const fingerprint = createHash("sha256")
-    .update(JSON.stringify({ customer, lines }))
+    .update(
+      JSON.stringify({ customer, customerId: input.customerId || null, lines }),
+    )
     .digest("hex");
   const trackingToken = createHmac("sha256", process.env.ORDER_TRACKING_SECRET!)
     .update(input.idempotencyKey)
     .digest("hex");
   const result = await rpc<{ reference: string; total: number }>(
-    "place_cod_order",
+    "place_customer_order",
     {
       p_customer: customer,
       p_lines: lines,
       p_key: input.idempotencyKey,
       p_fingerprint: fingerprint,
       p_expected_total: input.expectedTotal,
+      p_customer_id: input.customerId || null,
       p_tracking_hash: createHash("sha256").update(trackingToken).digest("hex"),
     },
   );

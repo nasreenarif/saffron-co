@@ -1,12 +1,23 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, LockKeyhole, Truck } from "lucide-react";
-import { money, quote, type Customer } from "@saffron/core";
+import {
+  money,
+  quote,
+  canDeliver,
+  addressRules,
+  type Customer,
+} from "@saffron/core";
+import { AddressFields } from "./address-fields";
 import { useShop } from "./shop-context";
 export function Checkout() {
   const { products, cart, ready, clear, refresh, settings, mode } = useShop();
   const [customer, setCustomer] = useState<Customer>({
+    country: "",
+    region: "",
+    postalCode: "",
+    addressLine2: "",
     name: "",
     email: "",
     phone: "",
@@ -21,6 +32,20 @@ export function Checkout() {
       demo: boolean;
       trackingToken?: string;
     } | null>(null);
+  useEffect(() => {
+    void fetch("/api/customer")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.user)
+          setCustomer((c) => ({
+            ...c,
+            ...data.address,
+            name: data.user.name || c.name,
+            email: data.user.email,
+          }));
+      })
+      .catch(() => {});
+  }, []);
   const attempt = useRef({ signature: "", key: "" });
   let totals: ReturnType<typeof quote> | null = null;
   let bagError = "";
@@ -113,7 +138,7 @@ export function Checkout() {
         <h1>
           Make it <em>yours.</em>
         </h1>
-        <p>Guest checkout · Pakistan</p>
+        <p>Checkout · Pakistan delivery</p>
       </div>
       <div className="checkout-grid">
         <form onSubmit={submit} className="checkout-form">
@@ -128,7 +153,15 @@ export function Checkout() {
               Our collection is getting ready. Ordering opens soon.
             </div>
           )}
-          <h2>Where should it go?</h2>
+          <p>
+            Already a customer?{" "}
+            <Link className="text-link" href="/account?next=checkout">
+              Sign in or create an account
+            </Link>
+            , or continue as a guest.
+          </p>
+          <AddressFields value={customer} onChange={setCustomer} />
+          <h2>Contact details</h2>
           <div className="form-grid">
             {(
               [
@@ -153,13 +186,6 @@ export function Checkout() {
                   type: "tel",
                   maxLength: 20,
                 },
-                {
-                  name: "city",
-                  label: "City",
-                  placeholder: "Lahore",
-                  type: "text",
-                  maxLength: 80,
-                },
               ] as const
             ).map((field) => (
               <label key={field.name}>
@@ -168,7 +194,12 @@ export function Checkout() {
                   required
                   type={field.type}
                   value={customer[field.name]}
-                  placeholder={field.placeholder}
+                  placeholder={
+                    field.name === "phone"
+                      ? addressRules(customer.country)?.phone ||
+                        "+country code and number"
+                      : field.placeholder
+                  }
                   maxLength={field.maxLength}
                   onChange={(e) =>
                     setCustomer({ ...customer, [field.name]: e.target.value })
@@ -176,23 +207,6 @@ export function Checkout() {
                 />
               </label>
             ))}
-          </div>
-          <label>
-            Complete street address
-            <textarea
-              required
-              rows={3}
-              minLength={8}
-              maxLength={300}
-              value={customer.address}
-              placeholder="Street, area, building / apartment"
-              onChange={(e) =>
-                setCustomer({ ...customer, address: e.target.value })
-              }
-            />
-          </label>
-          <div className="country-note">
-            Delivery country <strong>Pakistan</strong>
           </div>
           <h2>Payment method</h2>
           <div className="payment-option">
@@ -210,7 +224,12 @@ export function Checkout() {
           )}
           <button
             className="button primary full"
-            disabled={busy || !!bagError || mode === "coming-soon"}
+            disabled={
+              busy ||
+              !!bagError ||
+              mode === "coming-soon" ||
+              !canDeliver(customer.country)
+            }
           >
             {busy ? "Placing your order…" : "Place order"}
             <ArrowRight size={17} />
