@@ -1,13 +1,267 @@
-'use client';
-import {useRef,useState} from 'react';
-import Link from 'next/link';
-import {ArrowRight,Check,LockKeyhole,Truck} from 'lucide-react';
-import {money,quote,type Customer} from '@saffron/core';
-import {useShop} from './shop-context';
-export function Checkout(){const {products,cart,ready,clear,refresh}=useShop();const [customer,setCustomer]=useState<Customer>({name:'',email:'',phone:'',address:'',city:''});const [error,setError]=useState(''),[busy,setBusy]=useState(false),[result,setResult]=useState<{reference:string;total:number}|null>(null);const attempt=useRef({signature:'',key:''});let totals:ReturnType<typeof quote>|null=null;let bagError='';try{if(cart.length)totals=quote(cart,products);}catch(e){bagError=(e as Error).message;}
- async function submit(e:React.FormEvent){e.preventDefault();if(busy||!totals)return;setBusy(true);setError('');const signature=JSON.stringify({customer,lines:cart});if(attempt.current.signature!==signature)attempt.current={signature,key:crypto.randomUUID()};try{const response=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({customer,lines:cart,idempotencyKey:attempt.current.key})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Unable to submit your preview order.');setResult(data);clear();await refresh();}catch(e){setError((e as Error).message);await refresh();}finally{setBusy(false);}}
- if(!ready)return <p className="empty-state">Getting your bag ready…</p>;
- if(result)return <div className="confirmation"><span className="confirmation-check"><Check size={35}/></span><p className="eyebrow">YOUR PREVIEW ORDER</p><h1>A lovely little<br/><em>test run.</em></h1><p>Order <strong>{result.reference}</strong> has been saved locally.</p><p>{money(result.total)} · Cash on delivery preview</p><div className="sample-callout">This is a test order. No payment was collected and no delivery will be arranged.</div><Link className="button primary" href="/shop">Back to the collection <ArrowRight size={17}/></Link></div>;
- if(!cart.length)return <div className="empty-state"><h1>Your bag is empty.</h1><p>Explore a few everyday essentials first.</p><Link className="button primary" href="/shop">Browse the collection</Link></div>;
- return <><div className="page-heading"><p className="eyebrow">ONE LAST LITTLE STEP</p><h1>Make it <em>yours.</em></h1><p>Guest checkout · Pakistan · Preview only</p></div><div className="checkout-grid"><form onSubmit={submit} className="checkout-form"><div className="sample-callout">Please use fictional details. This preview saves a test order locally.</div><h2>Where should it go?</h2><div className="form-grid">{([{name:'name',label:'Full name',placeholder:'Sample Customer',type:'text',maxLength:80},{name:'email',label:'Email address',placeholder:'sample@example.com',type:'email',maxLength:254},{name:'phone',label:'Mobile number',placeholder:'03001234567',type:'tel',maxLength:20},{name:'city',label:'City',placeholder:'Lahore',type:'text',maxLength:80}] as const).map(field=><label key={field.name}>{field.label}<input required type={field.type} value={customer[field.name]} placeholder={field.placeholder} maxLength={field.maxLength} onChange={e=>setCustomer({...customer,[field.name]:e.target.value})}/></label>)}</div><label>Complete street address<textarea required rows={3} minLength={8} maxLength={300} value={customer.address} placeholder="123 Sample Street, Area, Building / Apartment" onChange={e=>setCustomer({...customer,address:e.target.value})}/></label><div className="country-note">Delivery country <strong>Pakistan</strong></div><h2>Payment method</h2><div className="payment-option"><span className="radio-dot"/><div><strong>Cash on delivery</strong><p>Demo only. No payment will be requested.</p></div><Truck size={22}/></div>{(error||bagError)&&<p className="error-message" role="alert">{error||bagError}</p>}<button className="button primary full" disabled={busy||!!bagError}>{busy?'Saving your preview order…':'Place preview order'}<ArrowRight size={17}/></button><p className="checkout-disclaimer"><LockKeyhole size={13}/> No account needed. No real order or payment.</p></form><aside className="order-summary"><p className="eyebrow">YOUR LITTLE COLLECTION</p>{cart.map(l=>{const p=products.find(p=>p.id===l.productId);return <div className="summary-line" key={l.productId}><span>{p?.name||'Unavailable product'}<small>{p?.size} · Qty {l.quantity}</small></span><strong>{money((p?.price||0)*l.quantity)}</strong></div>})}{totals&&<><div className="summary-line"><span>Subtotal</span><span>{money(totals.subtotal)}</span></div><div className="summary-line"><span>Sample delivery</span><span>{totals.shipping?money(totals.shipping):'Complimentary'}</span></div><div className="summary-line grand-total"><span>Total</span><strong>{money(totals.total)}</strong></div></>}<Link className="text-link" href="/shop">Keep exploring <ArrowRight size={15}/></Link></aside></div></>;
+"use client";
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowRight, Check, LockKeyhole, Truck } from "lucide-react";
+import { money, quote, type Customer } from "@saffron/core";
+import { useShop } from "./shop-context";
+export function Checkout() {
+  const { products, cart, ready, clear, refresh, settings, mode } = useShop();
+  const [customer, setCustomer] = useState<Customer>({
+    name: "",
+    email: "",
+    phone: "",
+    address: "",
+    city: "",
+  });
+  const [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [result, setResult] = useState<{
+      reference: string;
+      total: number;
+      demo: boolean;
+      trackingToken?: string;
+    } | null>(null);
+  const attempt = useRef({ signature: "", key: "" });
+  let totals: ReturnType<typeof quote> | null = null;
+  let bagError = "";
+  try {
+    if (cart.length) totals = quote(cart, products, settings);
+  } catch (e) {
+    bagError = (e as Error).message;
+  }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy || !totals) return;
+    setBusy(true);
+    setError("");
+    const signature = JSON.stringify({ customer, lines: cart });
+    if (attempt.current.signature !== signature)
+      attempt.current = { signature, key: crypto.randomUUID() };
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer,
+          lines: cart,
+          expectedTotal: totals.total,
+          idempotencyKey: attempt.current.key,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.error || "Unable to submit your preview order.");
+      setResult(data);
+      clear();
+      await refresh();
+    } catch (e) {
+      setError((e as Error).message);
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!ready) return <p className="empty-state">Getting your bag ready…</p>;
+  if (result)
+    return (
+      <div className="confirmation">
+        <span className="confirmation-check">
+          <Check size={35} />
+        </span>
+        <p className="eyebrow">YOUR ORDER</p>
+        <h1>
+          Thank you for
+          <br />
+          <em>choosing us.</em>
+        </h1>
+        <p>
+          Order <strong>{result.reference}</strong> has been received.
+        </p>
+        <p>{money(result.total)} · Cash on delivery</p>
+        {result.demo && (
+          <div className="sample-callout">
+            Development order. No payment or delivery will be arranged.
+          </div>
+        )}
+        {result.trackingToken && (
+          <Link
+            className="button outline"
+            href={`/track#${result.reference}:${result.trackingToken}`}
+          >
+            Track your order
+          </Link>
+        )}
+        <Link className="button primary" href="/shop">
+          Back to the collection <ArrowRight size={17} />
+        </Link>
+      </div>
+    );
+  if (!cart.length)
+    return (
+      <div className="empty-state">
+        <h1>Your bag is empty.</h1>
+        <p>Explore a few everyday essentials first.</p>
+        <Link className="button primary" href="/shop">
+          Browse the collection
+        </Link>
+      </div>
+    );
+  return (
+    <>
+      <div className="page-heading">
+        <p className="eyebrow">ONE LAST LITTLE STEP</p>
+        <h1>
+          Make it <em>yours.</em>
+        </h1>
+        <p>Guest checkout · Pakistan</p>
+      </div>
+      <div className="checkout-grid">
+        <form onSubmit={submit} className="checkout-form">
+          {mode === "development" && (
+            <div className="sample-callout">
+              Development checkout. Use fictional details; no delivery will be
+              arranged.
+            </div>
+          )}
+          {mode === "coming-soon" && (
+            <div className="sample-callout">
+              Our collection is getting ready. Ordering opens soon.
+            </div>
+          )}
+          <h2>Where should it go?</h2>
+          <div className="form-grid">
+            {(
+              [
+                {
+                  name: "name",
+                  label: "Full name",
+                  placeholder: "Your full name",
+                  type: "text",
+                  maxLength: 80,
+                },
+                {
+                  name: "email",
+                  label: "Email address",
+                  placeholder: "you@example.com",
+                  type: "email",
+                  maxLength: 254,
+                },
+                {
+                  name: "phone",
+                  label: "Mobile number",
+                  placeholder: "03001234567",
+                  type: "tel",
+                  maxLength: 20,
+                },
+                {
+                  name: "city",
+                  label: "City",
+                  placeholder: "Lahore",
+                  type: "text",
+                  maxLength: 80,
+                },
+              ] as const
+            ).map((field) => (
+              <label key={field.name}>
+                {field.label}
+                <input
+                  required
+                  type={field.type}
+                  value={customer[field.name]}
+                  placeholder={field.placeholder}
+                  maxLength={field.maxLength}
+                  onChange={(e) =>
+                    setCustomer({ ...customer, [field.name]: e.target.value })
+                  }
+                />
+              </label>
+            ))}
+          </div>
+          <label>
+            Complete street address
+            <textarea
+              required
+              rows={3}
+              minLength={8}
+              maxLength={300}
+              value={customer.address}
+              placeholder="Street, area, building / apartment"
+              onChange={(e) =>
+                setCustomer({ ...customer, address: e.target.value })
+              }
+            />
+          </label>
+          <div className="country-note">
+            Delivery country <strong>Pakistan</strong>
+          </div>
+          <h2>Payment method</h2>
+          <div className="payment-option">
+            <span className="radio-dot" />
+            <div>
+              <strong>Cash on delivery</strong>
+              <p>Pay when your order arrives.</p>
+            </div>
+            <Truck size={22} />
+          </div>
+          {(error || bagError) && (
+            <p className="error-message" role="alert">
+              {error || bagError}
+            </p>
+          )}
+          <button
+            className="button primary full"
+            disabled={busy || !!bagError || mode === "coming-soon"}
+          >
+            {busy ? "Placing your order…" : "Place order"}
+            <ArrowRight size={17} />
+          </button>
+          <Link href="/policies" className="text-link">
+            Read store policies
+          </Link>
+          <p className="checkout-disclaimer">
+            <LockKeyhole size={13} /> No account needed. By ordering, you agree
+            to our store policies.
+          </p>
+        </form>
+        <aside className="order-summary">
+          <p className="eyebrow">YOUR LITTLE COLLECTION</p>
+          {cart.map((l) => {
+            const p = products.find((p) => p.id === l.productId);
+            return (
+              <div className="summary-line" key={l.productId}>
+                <span>
+                  {p?.name || "Unavailable product"}
+                  <small>
+                    {p?.size} · Qty {l.quantity}
+                  </small>
+                </span>
+                <strong>{money((p?.price || 0) * l.quantity)}</strong>
+              </div>
+            );
+          })}
+          {totals && (
+            <>
+              <div className="summary-line">
+                <span>Subtotal</span>
+                <span>{money(totals.subtotal)}</span>
+              </div>
+              <div className="summary-line">
+                <span>Delivery</span>
+                <span>
+                  {totals.shipping ? money(totals.shipping) : "Complimentary"}
+                </span>
+              </div>
+              <div className="summary-line grand-total">
+                <span>Total</span>
+                <strong>{money(totals.total)}</strong>
+              </div>
+            </>
+          )}
+          <Link className="text-link" href="/shop">
+            Keep exploring <ArrowRight size={15} />
+          </Link>
+        </aside>
+      </div>
+    </>
+  );
 }

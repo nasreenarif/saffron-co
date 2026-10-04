@@ -1,11 +1,20 @@
 {
-  "name": "saffron-co", "private": true, "version": "0.1.0",
-  "workspaces": ["apps/*", "packages/*"],
+  "name": "saffron-co",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "npm run dev --workspace @saffron/web",
     "build": "npm run build --workspace @saffron/web",
     "mobile": "npm run start --workspace @saffron/mobile",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "node --experimental-strip-types --test packages/core/commerce.test.ts"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.8",
+    "prettier": "^3.9.9"
   }
 }

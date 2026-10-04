@@ -1,3 +1,73 @@
-import {Shell} from '@/components/shell';
-export const metadata={title:'A little help'};
-export default function Help(){return <Shell><section className="container page-section help-page"><p className="eyebrow">A LITTLE HELP</p><h1>Good questions.<br/><em>Simple answers.</em></h1><div className="help-grid"><p>We’re preparing for our first chapter. Here’s what you can explore in this store preview.</p><div>{[['Can I buy these products now?','This is a development preview. Product names, packaging and prices are samples. Checkout creates a local test order and does not collect payment or arrange delivery. Please use fictional details.'],['Where will Saffron Co. deliver?','Pakistan is our first planned market. Delivery areas, partners and timelines will be published before the store launches.'],['How much is delivery?','The preview uses a sample fee of Rs. 250, with free delivery from Rs. 3,000. Final delivery pricing is still to be confirmed.'],['How will payments work?','The preview demonstrates cash on delivery. Online payment options will be added after business merchant accounts are ready.'],['Where are the ingredients and usage details?','Our products are still being selected. Verified ingredients, directions, suitability and product information will be published once the collection is finalized.'],['What is the return policy?','The business will confirm and publish its return and refund policy before taking real orders.'],['What happens to my preview details?','Test orders are stored locally on the development computer and can be viewed in the preview dashboard. Use fictional information. A launch privacy policy will explain the production service.']].map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></div></section></Shell>}
+import Link from "next/link";
+import { Shell } from "@/components/shell";
+import { settings } from "@/lib/store";
+import { money } from "@saffron/core";
+export const dynamic = "force-dynamic";
+export const metadata = { title: "A little help" };
+export default async function Help() {
+  const s = await settings();
+  return (
+    <Shell>
+      <section className="container page-section help-page">
+        <p className="eyebrow">A LITTLE HELP</p>
+        <h1>
+          Good questions.
+          <br />
+          <em>Simple answers.</em>
+        </h1>
+        <div className="help-grid">
+          <div>
+            <p>We're here to help with your everyday essentials.</p>
+            {s.supportEmail && (
+              <p>
+                Email <a href={"mailto:" + s.supportEmail}>{s.supportEmail}</a>
+              </p>
+            )}
+            {s.supportPhone && (
+              <p>
+                Call <a href={"tel:" + s.supportPhone}>{s.supportPhone}</a>
+              </p>
+            )}
+            <Link className="text-link" href="/track">
+              Track your order ↗
+            </Link>
+          </div>
+          <div>
+            {[
+              [
+                "Where do you deliver?",
+                s.deliveryEstimate ||
+                  "We are preparing to serve customers in Pakistan. Delivery areas and timeframes will be available before ordering opens.",
+              ],
+              [
+                "How much is delivery?",
+                `Delivery is ${money(s.shippingFee)}.${s.freeShippingThreshold > 0 ? ` Free delivery on orders of ${money(s.freeShippingThreshold)} or more.` : ""}`,
+              ],
+              [
+                "How can I pay?",
+                "Cash on delivery is our initial payment method. Available options are shown at checkout.",
+              ],
+              [
+                "Where can I find ingredient information?",
+                "Verified ingredients, directions and precautions appear on each product page when the product is ready for sale.",
+              ],
+              [
+                "Can I return my order?",
+                s.returnsPolicy ||
+                  "Our return and refund terms will be published before ordering opens.",
+              ],
+            ].map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
+            <Link className="text-link" href="/policies">
+              Read all store policies ↗
+            </Link>
+          </div>
+        </div>
+      </section>
+    </Shell>
+  );
+}

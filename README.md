@@ -1,44 +1,61 @@
 # Saffron Co.
 
-English-only skincare commerce project for a family business starting in Pakistan. Face washes and serums are the initial categories. All current product names, packaging illustrations, prices, stock and delivery charges are samples.
+English skincare storefront, business dashboard and React Native mobile app for a family business starting in Pakistan. Initial categories are face wash and serum. The current catalog uses temporary names, packaging artwork and prices. No formulations or safety claims have been invented.
 
-## Run the web preview
+## Local development
 
-Use Node 22.19+ and npm 10+. Run `npm install` from this directory. Copy `apps/web/.env.example` to `apps/web/.env.local`, then run `npm run dev`. Open http://localhost:3100. The development server binds to 127.0.0.1 by default.
+Use Node 22.19+ and npm 10+. Run `npm install`, copy `apps/web/.env.example` to `apps/web/.env.local`, and run `npm run dev`. Open http://127.0.0.1:3100. The server binds to loopback by default. Development orders are saved in the Git-ignored `apps/web/.data/preview-store.json`; use fictional customer details.
 
-- `/`: storefront
-- `/shop`: search, categories and sorting
-- `/products/[slug]`: product information
-- `/checkout`: guest checkout preview
-- `/admin`: local product/stock management and order status dashboard
+Routes: storefront `/`, collection `/shop`, product pages `/products/[slug]`, checkout `/checkout`, customer tracking `/track`, help `/help`, policies `/policies`, staff login `/login`, dashboard `/admin`.
 
-The preview stores test orders in `apps/web/.data/preview-store.json`. This file is ignored by Git. Use fictional customer details. There is no payment collection, email, courier booking or real fulfilment.
+## Implemented
+
+- Product search, filtering, price sorting, product pages, persistent web and mobile bags.
+- Dashboard product creation/editing, photo URLs with packaging-art fallback, ingredient/direction/precaution fields, visibility and verification controls.
+- Editable delivery fees, free-delivery threshold, support contact and business policies.
+- Local development storage and a Supabase production adapter.
+- Staff password sign-in, server-verified staff authorization, secure production cookies, origin checks, payload limits and rate limiting.
+- Atomic PostgreSQL COD ordering with inventory locks, trusted prices, reviewed-total checks and idempotent retries.
+- Order transitions, courier/tracking details, private customer tracking links, and stock restoration on cancellation.
+- Transactional notification queue, Resend adapter, post-response dispatch, retry endpoint and audit events.
+- Production checkout gates, no-index before launch, browser security headers and error pages.
+
+The development dashboard is accessible locally for building/testing. Deployed administration requires an authenticated staff account. Production never falls back to local JSON mutations.
+
+## Production setup
+
+Follow [DEPLOYMENT.md](DEPLOYMENT.md). Supabase, hosting, email delivery, scheduler and monitoring are not provisioned yet. Apply both migrations and optionally the starter seed. Set server secrets through the provider's environment controls.
+
+Products start unapproved, with no ingredient text. The owner must enter supplier-verified information. Production ordering requires configured services, completed support/delivery/policies, the dashboard ordering switch, and `LAUNCH_APPROVED=true`.
+
+COD is implemented. Online payments and automatic courier booking are not implemented. Courier fulfilment and payment collection must be arranged by the business. Database backups, hosting alerts and the retry scheduler must be configured at deployment.
 
 ## Mobile
 
-Run `npm run mobile` to start Expo. Android and iOS use the same React Native application. Browse the sample catalog, view products and manage an in-memory bag without a backend. To test mobile checkout, set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env.local` to your development computer's LAN URL and explicitly start the web app on that interface. Your phone and computer must be on the same trusted network. Do not expose the local preview to the public internet; it has no production admin authentication.
+`npm run mobile` starts Expo. Set `EXPO_PUBLIC_API_URL` to the website HTTPS origin for deployed use. For local phone testing, use a trusted LAN address and explicitly bind the development server to that interface. Do not expose the unauthenticated development dashboard to the internet.
 
-The mobile bag currently resets when the app restarts. Native device testing, persistent mobile storage and app-store distribution are later milestones. `npm run export:android --workspace @saffron/mobile` validates the Android JavaScript bundle without publishing an app.
+The app shares the catalog, validation, price rules and checkout API. Cart contents persist with AsyncStorage. It links to order tracking and policies. Physical-device testing and signed Android/iOS builds remain required before distribution.
 
-## Architecture
+## Validation
 
-- `apps/web`: Next.js, TypeScript, API endpoints and dashboard
-- `apps/mobile`: Expo / React Native app
-- `packages/core`: shared sample catalog, PKR money formatting, price/stock calculations and customer validation
-- `supabase/migrations`: PostgreSQL production schema foundation (not connected or applied)
+- `npm test`: seven shared commerce/validation tests.
+- `node scripts/test-database.mjs`: migrations and seed in an isolated PGlite PostgreSQL engine; order totals, duplicate retries, stock rollback/restoration, product writes, approval checks, restricted RPC grants and notification claims.
+- `node scripts/test-preview.mjs`: running local API integration checks; creates a fictional order and leaves it cancelled.
+- `node scripts/test-security.mjs`: running-server origin, payload-size, tracking and scheduler access checks.
+- Set `TEST_BASE_URL` and `TEST_PRODUCTION=true` to test a production-mode server's authentication and closed-launch behavior.
+- `npm run typecheck`, `npm run build`, and `npm run export:android --workspace @saffron/mobile`.
 
-Money uses integer paisa. Order totals and stock are checked on the server. Preview order writes are serialized in one process, stock is decremented on order placement, cancellation restores stock once, and retries use an idempotency key. This file-backed store is a local demonstration, not a production database.
+Verified locally: web build, TypeScript, commerce/database/API/security tests, browser product editing and checkout, Android bundle compilation. Hosted Supabase authentication/email delivery, multi-connection PostgreSQL concurrency and physical mobile devices still need staging tests.
 
-## Checks
+Production website dependency audit: zero reported vulnerabilities on October 3, 2026. The full workspace audit reports 23 findings in the mobile toolchain dependency tree (7 moderate, 16 high). Review upstream fixes before native distribution; the suggested automatic fix downgrades Expo/React Native across major versions and was not applied.
 
-`npm test` runs shared commerce validation tests. `npm run typecheck` checks both apps. `npm run build` builds the website. The dashboard and order mutation APIs reject requests in production, even if the preview flag is set.
+## Structure
 
-With the local development server running, `node scripts/test-preview.mjs` checks server pricing, retry idempotency, stock limits, order transitions and cancellation stock restoration. It creates a fictional test order and leaves it cancelled for inspection.
+- `apps/web`: Next.js storefront, API and staff dashboard
+- `apps/mobile`: Expo / React Native
+- `packages/core`: shared commerce models, validation and PKR calculations (integer paisa)
+- `supabase`: schema, transaction functions and unapproved starter catalog
+- `scripts`: validation and seed generation
+- `docs/ci.yml`: GitHub Actions workflow template; enable with appropriate repository workflow permissions
 
-Verified on October 3, 2026: web production build, both apps' TypeScript checks, four commerce tests, local checkout in the browser, API integration checks, and Android Metro export. Native device behavior has not yet been tested. The dependency audit reports 23 findings in the Expo/React Native tooling dependency tree (7 moderate, 16 high), including braces, node-forge and uuid. The suggested automatic resolution downgrades Expo/React Native across major versions; it has not been applied. Review upstream fixes before release. No production launch is configured.
-
-## Before a real launch
-
-Connect Supabase, apply and validate the migration, implement atomic production ordering and stock reservation, and add staff authentication/authorization. Confirm real products, formulations, verified ingredient information, prices, delivery fees, fulfilment rules, privacy and return policies. Configure approved merchant accounts and signed payment callbacks for online payments. Add notifications, monitoring, backups, rate limits and production integration tests. Replace the sample branding artwork with approved product photography when available.
-
-No Urdu localization is planned. Products and categories are extensible; Pakistan/PKR is the only active checkout market in this first preview. Additional countries, currencies and payment methods need their own business setup.
+Customer data, credentials, build artifacts and local orders are excluded from Git.

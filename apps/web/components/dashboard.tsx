@@ -1,9 +1,649 @@
-'use client';
-import {useEffect,useState} from 'react';
-import Link from 'next/link';
-import {ArrowUpRight,Package,ShoppingBag,LayoutDashboard,RefreshCw} from 'lucide-react';
-import {money,type Order,type Product} from '@saffron/core';
-import {useShop} from './shop-context';
-export function Dashboard(){const [data,setData]=useState<{products:Product[];orders:Order[]}|null>(null),[tab,setTab]=useState('overview'),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[failure,setFailure]=useState('');const {refresh}=useShop();async function load(){setFailure('');try{const r=await fetch('/api/admin',{cache:'no-store'});const body=await r.json();if(!r.ok)throw new Error(body.error);setData(body);}catch(e){setFailure((e as Error).message);}}useEffect(()=>{void load();},[]);async function update(payload:unknown){setBusy(true);setMessage('');try{const r=await fetch('/api/admin',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const body=await r.json();if(!r.ok)throw new Error(body.error);setMessage('Saved successfully.');await load();await refresh();}catch(e){setMessage((e as Error).message);}finally{setBusy(false);}}
- return <div className="admin-layout"><aside className="admin-sidebar"><Link href="/" className="wordmark">Saffron <i>Co.</i><span>BUSINESS DASHBOARD</span></Link><nav aria-label="Dashboard">{[['overview','Overview',LayoutDashboard],['products','Products',Package],['orders','Orders',ShoppingBag]].map(([id,label,Icon])=>{const I=Icon as typeof Package;return <button key={id as string} aria-current={tab===id?'page':undefined} onClick={()=>setTab(id as string)}><I size={18}/>{label as string}</button>})}</nav><Link href="/" className="text-link">Visit the store <ArrowUpRight size={16}/></Link><p className="admin-preview">LOCAL PREVIEW<br/>Sample products and orders.<br/>Production admin access requires authentication.</p></aside><main className="admin-main"><div className="admin-top"><span>YOUR BUSINESS, AT A GLANCE</span><button className="icon-button" aria-label="Refresh dashboard" onClick={()=>void load()}><RefreshCw size={18}/></button></div><div className="admin-title"><p className="eyebrow">SAFFRON CO. / {tab.toUpperCase()}</p><h1>{tab==='overview'?'A fresh beginning.':tab==='products'?'Your collection.':'Your orders.'}</h1><p>Everything you need to explore your store’s first chapter.</p></div>{failure?<div className="error-message" role="alert">{failure}</div>:!data?<p>Loading your dashboard…</p>:<><div className="stat-grid"><div><span>Preview orders</span><strong>{data.orders.length}</strong><small>Local test orders only</small></div><div><span>Active order value</span><strong>{money(data.orders.filter(o=>o.status!=='Cancelled').reduce((s,o)=>s+o.total,0))}</strong><small>Sample value · no payments received</small></div><div><span>Collection</span><strong>{data.products.length} <em>products</em></strong><small>{data.products.reduce((s,p)=>s+p.stock,0)} units in preview stock</small></div></div>{message&&<p role="status" className="admin-status">{message}</p>}{tab==='products'?<section className="admin-panel"><h2>Products & stock</h2><p>Changes appear in the local storefront.</p><div className="admin-product-list">{data.products.map(p=><form key={`${p.id}-${p.price}-${p.stock}`} onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void update({type:'product',id:p.id,price:Math.round(Number(f.get('price'))*100),stock:Number(f.get('stock'))});}}><div className="product-swatch" style={{background:p.color}}/><div className="admin-product-name"><strong>{p.name}</strong><small>{p.category} · {p.size} · Sample</small></div><label>Price (PKR)<input aria-label={`Price for ${p.name}`} name="price" type="number" min="1" max="1000000" step="0.01" defaultValue={p.price/100} required/></label><label>Stock<input aria-label={`Stock for ${p.name}`} name="stock" type="number" min="0" max="100000" step="1" defaultValue={p.stock} required/></label><button className="button outline" disabled={busy}>Save</button></form>)}</div></section>:<section className="admin-panel"><div className="panel-heading"><h2>{tab==='overview'?'Recent orders':'All orders'}</h2>{tab==='overview'&&<button className="text-link" onClick={()=>setTab('orders')}>View all <ArrowUpRight size={15}/></button>}</div>{!data.orders.length?<div className="empty-state"><ShoppingBag size={35}/><h3>Your first chapter starts here.</h3><p>Place a preview order in the store to see it appear here.</p><Link href="/shop" className="button primary">Explore the store</Link></div>:<div className="order-list">{data.orders.slice(0,tab==='overview'?5:undefined).map(o=><article key={o.id}><div><strong>{o.reference}</strong><small>{new Date(o.createdAt).toLocaleString('en-PK',{dateStyle:'medium',timeStyle:'short'})}</small></div><div><strong>{o.customer.name}</strong><small>{o.customer.city} · {o.lines.reduce((s,l)=>s+l.quantity,0)} items</small></div><strong>{money(o.total)}</strong><span className={`order-badge ${o.status.toLowerCase()}`}>{o.status}</span><select disabled={busy} value={o.status} aria-label={`Status for ${o.reference}`} onChange={e=>void update({type:'order',id:o.id,status:e.target.value})}>{[o.status,...({New:['Confirmed','Cancelled'],Confirmed:['Dispatched','Cancelled'],Dispatched:['Delivered'],Delivered:[],Cancelled:[]} as Record<string,string[]>)[o.status]].map(s=><option key={s}>{s}</option>)}</select><details><summary>Order details</summary><p>{o.customer.address}, {o.customer.city}</p><p>{o.customer.phone} · {o.customer.email}</p>{o.lines.map(l=><p key={l.productId}>{l.name} × {l.quantity} · {money(l.unitPrice*l.quantity)}</p>)}<p>Delivery {money(o.shipping)} · COD preview</p></details></article>)}</div>}</section>}</>}</main></div>;
+"use client";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  money,
+  defaultSettings,
+  type StoreSettings,
+  type Order,
+  type Product,
+} from "@saffron/core";
+import { useShop } from "./shop-context";
+type DashboardData = {
+  products: Product[];
+  orders: Order[];
+  settings: StoreSettings;
+  mode: string;
+  launchConfigured: boolean;
+  notifications: { id: string; status: string; event: string }[];
+};
+export function Dashboard() {
+  const [data, setData] = useState<DashboardData | null>(null),
+    [tab, setTab] = useState("Overview"),
+    [message, setMessage] = useState(""),
+    [busy, setBusy] = useState(false),
+    [failure, setFailure] = useState(""),
+    [edit, setEdit] = useState<Product | null>(null),
+    [query, setQuery] = useState("");
+  const router = useRouter();
+  const { refresh } = useShop();
+  async function load() {
+    setFailure("");
+    try {
+      const r = await fetch("/api/admin", { cache: "no-store" });
+      if (r.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      const body = await r.json();
+      if (!r.ok) throw new Error(body.error);
+      setData(body);
+    } catch (e) {
+      setFailure((e as Error).message);
+    }
+  }
+  useEffect(() => {
+    void load();
+  }, []);
+  async function update(payload: unknown) {
+    setBusy(true);
+    setMessage("");
+    try {
+      const r = await fetch("/api/admin", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const body = await r.json();
+      if (r.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      if (!r.ok) throw new Error(body.error);
+      setMessage("Saved successfully.");
+      setEdit(null);
+      await load();
+      await refresh();
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="admin-layout">
+      <aside className="admin-sidebar">
+        <Link href="/" className="wordmark">
+          Saffron <i>Co.</i>
+          <span>BUSINESS DASHBOARD</span>
+        </Link>
+        <nav aria-label="Dashboard">
+          {["Overview", "Products", "Orders", "Settings"].map((t) => (
+            <button
+              key={t}
+              aria-current={tab === t ? "page" : undefined}
+              onClick={() => {
+                setTab(t);
+                setEdit(null);
+              }}
+            >
+              {t}
+            </button>
+          ))}
+        </nav>
+        <Link href="/">Visit the store ↗</Link>
+        <p className="admin-preview">
+          {data?.mode === "development"
+            ? "DEVELOPMENT WORKSPACE · Orders here are for testing."
+            : "STAFF WORKSPACE"}
+        </p>
+        <button
+          className="button outline"
+          onClick={async () => {
+            await fetch("/api/auth", { method: "DELETE" });
+            router.replace("/login");
+          }}
+        >
+          Sign out
+        </button>
+      </aside>
+      <main className="admin-main">
+        <div className="admin-top">
+          <span>YOUR BUSINESS, AT A GLANCE</span>
+          <button className="button outline" onClick={() => void load()}>
+            Refresh dashboard
+          </button>
+        </div>
+        <div className="admin-title">
+          <p className="eyebrow">SAFFRON CO. / {tab.toUpperCase()}</p>
+          <h1>
+            {tab === "Overview"
+              ? "A fresh beginning."
+              : tab === "Products"
+                ? "Your collection."
+                : tab === "Orders"
+                  ? "Your orders."
+                  : "Your store, your way."}
+          </h1>
+        </div>
+        {failure && (
+          <p className="error-message" role="alert">
+            {failure}
+          </p>
+        )}
+        {message && (
+          <p className="admin-status" role="status">
+            {message}
+          </p>
+        )}
+        {!data ? (
+          <p>Loading your workspace…</p>
+        ) : (
+          <>
+            <div className="stat-grid">
+              <div>
+                <span>Orders</span>
+                <strong>{data.orders.length}</strong>
+                <small>Most recent 200 orders</small>
+              </div>
+              <div>
+                <span>Active order value</span>
+                <strong>
+                  {money(
+                    data.orders
+                      .filter((o) => o.status !== "Cancelled")
+                      .reduce((s, o) => s + o.total, 0),
+                  )}
+                </strong>
+                <small>Order value · not payment receipts</small>
+              </div>
+              <div>
+                <span>Collection</span>
+                <strong>
+                  {data.products.length} <em>products</em>
+                </strong>
+                <small>
+                  {data.products.reduce((s, p) => s + p.stock, 0)} units in
+                  stock
+                </small>
+              </div>
+            </div>
+            {tab === "Overview" && (
+              <section className="admin-panel">
+                <h2>Launch readiness</h2>
+                <ul>
+                  <li>
+                    Database:{" "}
+                    {data.mode === "development"
+                      ? "Local storage · production connection needed"
+                      : "Connected"}
+                  </li>
+                  <li>
+                    Production services:{" "}
+                    {data.launchConfigured
+                      ? "Configured"
+                      : "Awaiting environment configuration"}
+                  </li>
+                  <li>
+                    Checkout setting:{" "}
+                    {data.settings.checkoutEnabled ? "Enabled" : "Closed"}
+                  </li>
+                  <li>
+                    Verified products:{" "}
+                    {data.products.filter((p) => p.approved).length} of{" "}
+                    {data.products.length}
+                  </li>
+                  <li>Emails awaiting delivery: {data.notifications.length}</li>
+                </ul>
+                <p>
+                  Products need verified ingredients, directions and precautions
+                  before approval. Production checkout also requires completed
+                  delivery and policy settings.
+                </p>
+                <button
+                  className="button outline"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      const r = await fetch("/api/notifications", {
+                        method: "POST",
+                      });
+                      const body = await r.json();
+                      setMessage(
+                        body.error ||
+                          body.message ||
+                          `Emails sent: ${body.sent}; failed: ${body.failed}`,
+                      );
+                      await load();
+                    } catch {
+                      setMessage("Unable to process email queue.");
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Process pending emails
+                </button>
+              </section>
+            )}
+            {tab === "Products" &&
+              (edit ? (
+                <ProductEditor
+                  product={edit}
+                  busy={busy}
+                  onCancel={() => setEdit(null)}
+                  onSave={(p) => void update({ type: "product", ...p })}
+                />
+              ) : (
+                <section className="admin-panel">
+                  <div className="panel-heading">
+                    <h2>Products & stock</h2>
+                    <button
+                      className="button primary"
+                      onClick={() =>
+                        setEdit({
+                          id: crypto.randomUUID(),
+                          name: "New product",
+                          slug: "new-product",
+                          category: "Face wash",
+                          description: "",
+                          detail: "",
+                          size: "",
+                          price: 10000,
+                          stock: 0,
+                          color: "#dcb98c",
+                          accent: "#71592e",
+                          label: "SAFFRON",
+                          published: false,
+                          approved: false,
+                        })
+                      }
+                    >
+                      Add product
+                    </button>
+                  </div>
+                  <div className="admin-catalog">
+                    {data.products.map((p) => (
+                      <article key={p.id}>
+                        <div
+                          className="product-swatch"
+                          style={{ background: p.color }}
+                        />
+                        <div>
+                          <h3>{p.name}</h3>
+                          <p>
+                            {p.category} · {p.size} · {money(p.price)}
+                          </p>
+                          <small>
+                            {p.stock} in stock ·{" "}
+                            {p.published === false ? "Hidden" : "Visible"} ·{" "}
+                            {p.approved
+                              ? "Verified"
+                              : "Details awaiting approval"}
+                          </small>
+                        </div>
+                        <button
+                          className="button outline"
+                          onClick={() => setEdit(p)}
+                        >
+                          Edit {p.name}
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            {tab === "Settings" && (
+              <SettingsEditor
+                settings={data.settings}
+                busy={busy}
+                onSave={(s) => void update({ type: "settings", settings: s })}
+              />
+            )}
+            {(tab === "Orders" || tab === "Overview") && (
+              <section className="admin-panel">
+                <h2>{tab === "Overview" ? "Recent orders" : "Orders"}</h2>
+                {tab === "Orders" && (
+                  <input
+                    aria-label="Search orders"
+                    placeholder="Search reference, customer or city"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                )}
+                <div className="order-list">
+                  {data.orders
+                    .filter((o) =>
+                      `${o.reference} ${o.customer.name} ${o.customer.city}`
+                        .toLowerCase()
+                        .includes(query.toLowerCase()),
+                    )
+                    .slice(0, tab === "Overview" ? 5 : 200)
+                    .map((o) => (
+                      <OrderEditor
+                        key={o.id + "-" + o.status}
+                        order={o}
+                        busy={busy}
+                        onSave={(input) =>
+                          void update({ type: "order", ...input })
+                        }
+                      />
+                    ))}
+                </div>
+                {!data.orders.length && (
+                  <p>Your first order will appear here.</p>
+                )}
+              </section>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+function ProductEditor({
+  product,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  product: Product;
+  busy: boolean;
+  onSave: (p: Product) => void;
+  onCancel: () => void;
+}) {
+  const [p, setP] = useState(product);
+  const text = (key: keyof Product, label: string, multiline = false) => (
+    <label>
+      {label}
+      {multiline ? (
+        <textarea
+          rows={4}
+          value={String(p[key] || "")}
+          maxLength={8000}
+          onChange={(e) => setP({ ...p, [key]: e.target.value })}
+        />
+      ) : (
+        <input
+          value={String(p[key] || "")}
+          maxLength={1000}
+          onChange={(e) => setP({ ...p, [key]: e.target.value })}
+        />
+      )}
+    </label>
+  );
+  return (
+    <form
+      className="admin-panel checkout-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(p);
+      }}
+    >
+      <h2>Edit product</h2>
+      <div className="form-grid">
+        {text("name", "Product name")}
+        {text("slug", "Product URL slug")}
+        <label>
+          Category
+          <select
+            value={p.category}
+            onChange={(e) =>
+              setP({ ...p, category: e.target.value as Product["category"] })
+            }
+          >
+            <option>Face wash</option>
+            <option>Serum</option>
+          </select>
+        </label>
+        {text("size", "Size")}
+        <label>
+          Price (PKR)
+          <input
+            type="number"
+            min={1}
+            step=".01"
+            required
+            value={p.price / 100}
+            onChange={(e) =>
+              setP({ ...p, price: Math.round(Number(e.target.value) * 100) })
+            }
+          />
+        </label>
+        <label>
+          Stock
+          <input
+            type="number"
+            min={0}
+            step="1"
+            required
+            value={p.stock}
+            onChange={(e) => setP({ ...p, stock: Number(e.target.value) })}
+          />
+        </label>
+      </div>
+      {text("description", "Short description")}
+      {text("detail", "Full description", true)}
+      {text("imageUrl", "Product photo URL (HTTPS)")}
+      <p>Leave the photo URL empty to use the current packaging artwork.</p>
+      {text("ingredients", "Verified ingredients", true)}
+      {text("directions", "Verified directions", true)}
+      {text("warnings", "Verified precautions", true)}
+      <label className="check-row">
+        <input
+          type="checkbox"
+          checked={p.approved === true}
+          onChange={(e) => setP({ ...p, approved: e.target.checked })}
+        />{" "}
+        Product details verified against the supplier label
+      </label>
+      <label className="check-row">
+        <input
+          type="checkbox"
+          checked={p.published !== false}
+          onChange={(e) => setP({ ...p, published: e.target.checked })}
+        />{" "}
+        Visible in the collection
+      </label>
+      <div className="editor-actions">
+        <button className="button primary" disabled={busy}>
+          Save product
+        </button>
+        <button type="button" className="button outline" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+function SettingsEditor({
+  settings,
+  busy,
+  onSave,
+}: {
+  settings: StoreSettings;
+  busy: boolean;
+  onSave: (s: StoreSettings) => void;
+}) {
+  const [s, setS] = useState({ ...defaultSettings, ...settings });
+  return (
+    <form
+      className="admin-panel checkout-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(s);
+      }}
+    >
+      <h2>Delivery, contact & policies</h2>
+      <div className="form-grid">
+        {(["shippingFee", "freeShippingThreshold"] as const).map((k) => (
+          <label key={k}>
+            {k === "shippingFee"
+              ? "Delivery fee (PKR)"
+              : "Free delivery threshold (PKR; 0 disables)"}
+            <input
+              type="number"
+              min={0}
+              step=".01"
+              value={s[k] / 100}
+              onChange={(e) =>
+                setS({ ...s, [k]: Math.round(Number(e.target.value) * 100) })
+              }
+            />
+          </label>
+        ))}
+      </div>
+      {(
+        [
+          "supportEmail",
+          "supportPhone",
+          "deliveryEstimate",
+          "returnsPolicy",
+          "privacyPolicy",
+          "termsPolicy",
+        ] as const
+      ).map((k) => (
+        <label key={k}>
+          {
+            {
+              supportEmail: "Support email",
+              supportPhone: "Support phone",
+              deliveryEstimate: "Delivery areas & timeframe",
+              returnsPolicy: "Returns & refunds policy",
+              privacyPolicy: "Privacy policy",
+              termsPolicy: "Terms of purchase",
+            }[k]
+          }
+          <textarea
+            rows={k.includes("Policy") ? 6 : 2}
+            maxLength={15000}
+            value={s[k]}
+            onChange={(e) => setS({ ...s, [k]: e.target.value })}
+          />
+        </label>
+      ))}
+      <label className="check-row">
+        <input
+          type="checkbox"
+          checked={s.checkoutEnabled}
+          onChange={(e) => setS({ ...s, checkoutEnabled: e.target.checked })}
+        />{" "}
+        Enable ordering when the production launch configuration is complete
+      </label>
+      <button className="button primary" disabled={busy}>
+        Save store settings
+      </button>
+    </form>
+  );
+}
+function OrderEditor({
+  order: o,
+  busy,
+  onSave,
+}: {
+  order: Order;
+  busy: boolean;
+  onSave: (input: {
+    id: string;
+    status: string;
+    carrier: string;
+    trackingNumber: string;
+  }) => void;
+}) {
+  const [status, setStatus] = useState<string>(o.status),
+    [carrier, setCarrier] = useState(o.carrier || ""),
+    [trackingNumber, setTracking] = useState(o.trackingNumber || "");
+  return (
+    <article>
+      <div>
+        <strong>{o.reference}</strong>
+        <small>{new Date(o.createdAt).toLocaleString("en-PK")}</small>
+      </div>
+      <div>
+        <strong>{o.customer.name}</strong>
+        <small>{o.customer.city}</small>
+      </div>
+      <strong>{money(o.total)}</strong>
+      <span className={`order-badge ${o.status.toLowerCase()}`}>
+        {o.status}
+      </span>
+      <details>
+        <summary>Manage order</summary>
+        <p>
+          {o.customer.address}, {o.customer.city}
+        </p>
+        <p>
+          {o.customer.phone} · {o.customer.email}
+        </p>
+        {o.lines.map((l) => (
+          <p key={l.productId}>
+            {l.name} × {l.quantity} · {money(l.unitPrice * l.quantity)}
+          </p>
+        ))}
+        <p>Delivery: {money(o.shipping)} · Cash on delivery</p>
+        <form
+          className="checkout-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave({ id: o.id, status, carrier, trackingNumber });
+          }}
+        >
+          <label>
+            Order status
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              {[
+                o.status,
+                ...(
+                  {
+                    New: ["Confirmed", "Cancelled"],
+                    Confirmed: ["Dispatched", "Cancelled"],
+                    Dispatched: ["Delivered"],
+                    Delivered: [],
+                    Cancelled: [],
+                  } as Record<string, string[]>
+                )[o.status],
+              ].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          {status === "Dispatched" && (
+            <>
+              <label>
+                Courier
+                <input
+                  required
+                  maxLength={100}
+                  value={carrier}
+                  onChange={(e) => setCarrier(e.target.value)}
+                />
+              </label>
+              <label>
+                Tracking number
+                <input
+                  required
+                  maxLength={150}
+                  value={trackingNumber}
+                  onChange={(e) => setTracking(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+          {o.carrier && (
+            <p>
+              {o.carrier} · {o.trackingNumber}
+            </p>
+          )}
+          <button
+            disabled={busy || status === o.status}
+            className="button outline"
+          >
+            Update order
+          </button>
+        </form>
+      </details>
+    </article>
+  );
 }

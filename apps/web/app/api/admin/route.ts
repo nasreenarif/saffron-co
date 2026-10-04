@@ -1,4 +1,49 @@
-import {dashboard,requirePreview,updateProduct,updateOrder} from '@/lib/store';
-export const dynamic='force-dynamic';
-export async function GET(){try{return Response.json(await dashboard(),{headers:{'Cache-Control':'no-store'}});}catch{return Response.json({error:'This dashboard is available only in the local preview.'},{status:403});}}
-export async function PATCH(request:Request){try{requirePreview();const origin=request.headers.get('origin');if(origin&&origin!==new URL(request.url).origin)return Response.json({error:'Invalid request origin.'},{status:403});const input=await request.json();if(input.type==='product')return Response.json(await updateProduct(input));if(input.type==='order')return Response.json(await updateOrder(input));return Response.json({error:'Unknown update.'},{status:400});}catch(error){return Response.json({error:error instanceof Error?error.message:'Update failed.'},{status:400});}}
+import {
+  dashboard,
+  updateProduct,
+  updateOrder,
+  updateSettings,
+} from "@/lib/store";
+import { after } from "next/server";
+import { sendNotifications } from "@/lib/notifications";
+import {
+  requireStaff,
+  checkOrigin,
+  readJson,
+  errorResponse,
+  rateLimit,
+} from "@/lib/security";
+export const dynamic = "force-dynamic";
+export async function GET() {
+  try {
+    await requireStaff();
+    return Response.json(await dashboard(), {
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch (e) {
+    return errorResponse(e);
+  }
+}
+export async function PATCH(request: Request) {
+  try {
+    checkOrigin(request, true);
+    const actor = await requireStaff();
+    await rateLimit(request, "admin", 120);
+    const input = await readJson(request, 70000);
+    let result;
+    if (input.type === "product") result = await updateProduct(input, actor);
+    else if (input.type === "order") {
+      result = await updateOrder(input, actor);
+      after(async () => {
+        await sendNotifications().catch(() =>
+          console.error("Notification delivery deferred."),
+        );
+      });
+    } else if (input.type === "settings")
+      result = await updateSettings(input.settings, actor);
+    else throw new Error("Unknown update.");
+    return Response.json(result ?? { ok: true });
+  } catch (e) {
+    return errorResponse(e);
+  }
+}
