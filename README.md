@@ -33,6 +33,10 @@ Money uses integer paisa. Order totals and stock are checked on the server. Prev
 
 `npm test` runs shared commerce validation tests. `npm run typecheck` checks both apps. `npm run build` builds the website. The dashboard and order mutation APIs reject requests in production, even if the preview flag is set.
 
+With the local development server running, `node scripts/test-preview.mjs` checks server pricing, retry idempotency, stock limits, order transitions and cancellation stock restoration. It creates a fictional test order and leaves it cancelled for inspection.
+
+Verified on October 3, 2026: web production build, both apps' TypeScript checks, four commerce tests, local checkout in the browser, API integration checks, and Android Metro export. Native device behavior has not yet been tested. The dependency audit reports 23 findings in the Expo/React Native tooling dependency tree (7 moderate, 16 high), including braces, node-forge and uuid. The suggested automatic resolution downgrades Expo/React Native across major versions; it has not been applied. Review upstream fixes before release. No production launch is configured.
+
 ## Before a real launch
 
 Connect Supabase, apply and validate the migration, implement atomic production ordering and stock reservation, and add staff authentication/authorization. Confirm real products, formulations, verified ingredient information, prices, delivery fees, fulfilment rules, privacy and return policies. Configure approved merchant accounts and signed payment callbacks for online payments. Add notifications, monitoring, backups, rate limits and production integration tests. Replace the sample branding artwork with approved product photography when available.

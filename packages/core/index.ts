@@ -9,7 +9,7 @@ export const products: Product[] = [
   {id:'sc-05',slug:'evening-pause-serum',name:'Evening Pause Serum',category:'Serum',description:'A small ritual at the end of your day.',detail:'A concept serum for the future collection. The product name, formula, size and price are placeholders for review.',size:'30 ml',price:240000,stock:10,color:'#b9adbd',accent:'#5c4c64',label:'EVENING PAUSE',sample:true},
   {id:'sc-06',slug:'fresh-start-cleanser',name:'Fresh Start Cleanser',category:'Face wash',description:'Keep the everyday beautifully simple.',detail:'A sample face wash to demonstrate category browsing and checkout. Final product specifications will replace this description before launch.',size:'120 ml',price:150000,stock:16,color:'#a6bebc',accent:'#385c5b',label:'FRESH START',sample:true}
 ];
-export const money = (paisa: number) => `Rs. ${new Intl.NumberFormat('en-PK',{maximumFractionDigits:0}).format(paisa / 100)}`;
+export const money = (paisa: number) => `Rs. ${new Intl.NumberFormat('en-PK',{minimumFractionDigits:paisa % 100 ? 2 : 0,maximumFractionDigits:2}).format(paisa / 100)}`;
 export type CartLine = {productId:string;quantity:number};
 export type Customer = {name:string;email:string;phone:string;address:string;city:string};
 export type Order = {id:string;reference:string;createdAt:string;customer:Customer;lines:{productId:string;name:string;quantity:number;unitPrice:number}[];subtotal:number;shipping:number;total:number;status:'New'|'Confirmed'|'Dispatched'|'Delivered'|'Cancelled';paymentMethod:'cod';demo:true;idempotencyKey:string;fingerprint:string};

@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {quote,products,validateCustomer} from './index.ts';
+import {quote,products,validateCustomer,money} from './index.ts';
+test('preserves fractional rupees in displayed totals',()=>{assert.equal(money(145050),'Rs. 1,450.50');assert.equal(money(145000),'Rs. 1,450');});
 test('uses catalog prices and applies the shipping threshold',()=>{
   assert.equal(quote([{productId:'sc-01',quantity:1}],products).total,170000);
   assert.equal(quote([{productId:'sc-01',quantity:3}],products).shipping,0);
