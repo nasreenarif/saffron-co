@@ -81,6 +81,7 @@ export default function App() {
       phone: "",
       address: "",
       city: "",
+      whatsappUpdates: false,
     }),
     [confirmation, setConfirmation] = useState("");
   const [trackingUrl, setTrackingUrl] = useState("");
@@ -350,7 +351,7 @@ export default function App() {
                 Order {confirmation} has been received.
                 {mode === "development"
                   ? " Development order: no delivery will be arranged."
-                  : ""}
+                  : " We’ll email your order number and ask you to confirm or cancel by WhatsApp after review."}
               </Text>
             </View>
           ) : (
@@ -481,6 +482,31 @@ export default function App() {
                 </View>
               ),
             )}
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: customer.whatsappUpdates }}
+              onPress={() =>
+                setCustomer({
+                  ...customer,
+                  whatsappUpdates: !customer.whatsappUpdates,
+                })
+              }
+              style={s.consentRow}
+            >
+              <View style={s.consentBox}>
+                {customer.whatsappUpdates && (
+                  <Text style={s.consentMark}>✓</Text>
+                )}
+              </View>
+              <Text style={s.consentText}>
+                I agree to receive WhatsApp messages about this order, including
+                a confirm-or-cancel request after review.
+              </Text>
+            </Pressable>
+            <Text style={s.small}>
+              WhatsApp order updates are required so the store can ask you to
+              confirm or cancel after review.
+            </Text>
             <View style={s.summary}>
               <Text style={s.productName}>Cash on delivery</Text>
               <Text style={s.small}>Pay when your order arrives.</Text>
@@ -494,7 +520,11 @@ export default function App() {
             {busy ? (
               <ActivityIndicator color="#9f4e2e" />
             ) : (
-              button("Place order", () => void checkout(), !totals)
+              button(
+                "Place order",
+                () => void checkout(),
+                !totals || !customer.whatsappUpdates,
+              )
             )}
             {!!API &&
               button(
@@ -738,6 +768,22 @@ const s = StyleSheet.create({
   bottomTab: { flex: 1, padding: 14, alignItems: "center" },
   bottomText: { fontSize: 11, color: "#393b2e" },
   fieldLabel: { fontSize: 11, color: "#393b2e" },
+  consentRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    paddingVertical: 12,
+  },
+  consentBox: {
+    width: 20,
+    height: 20,
+    borderWidth: 1,
+    borderColor: "#9f4e2e",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  consentMark: { color: "#9f4e2e", fontSize: 15 },
+  consentText: { flex: 1, fontSize: 11, lineHeight: 18, color: "#393b2e" },
   error: {
     color: "#8a3825",
     backgroundColor: "#f2e2d8",

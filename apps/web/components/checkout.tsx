@@ -1,9 +1,18 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, LockKeyhole, Truck } from "lucide-react";
 import { money, quote, type Customer } from "@saffron/core";
 import { useShop } from "./shop-context";
+type SavedDeliveryAddress = {
+  id: string;
+  label: string;
+  recipientName: string;
+  phone: string;
+  address: string;
+  city: string;
+  isDefault: boolean;
+};
 export function Checkout() {
   const { products, cart, ready, clear, refresh, settings, mode } = useShop();
   const [customer, setCustomer] = useState<Customer>({
@@ -12,7 +21,18 @@ export function Checkout() {
     phone: "",
     address: "",
     city: "",
+    whatsappUpdates: true,
   });
+  const [signedIn, setSignedIn] = useState(false);
+  const [addresses, setAddresses] = useState<SavedDeliveryAddress[]>([]);
+  const [addressChoice, setAddressChoice] = useState("");
+  const [accountContact, setAccountContact] = useState({
+    name: "",
+    email: "",
+    phone: "",
+  });
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
+  const [accountNotice, setAccountNotice] = useState("");
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [result, setResult] = useState<{
@@ -22,6 +42,76 @@ export function Checkout() {
       trackingToken?: string;
     } | null>(null);
   const attempt = useRef({ signature: "", key: "" });
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/customer-auth", { cache: "no-store" })
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok)
+          throw new Error(body.error || "Unable to load your account.");
+        if (active && body.user) {
+          const contact = {
+            name: body.user.name,
+            email: body.user.email,
+            phone: body.user.phone,
+          };
+          setAccountContact(contact);
+          setCustomer((current) => ({
+            ...current,
+            ...contact,
+          }));
+          setSignedIn(true);
+          const addressResponse = await fetch("/api/customer-addresses", {
+            cache: "no-store",
+          });
+          const addressBody = await addressResponse.json();
+          if (!addressResponse.ok)
+            throw new Error(
+              addressBody.error || "Unable to load saved delivery addresses.",
+            );
+          if (!active) return;
+          const saved: SavedDeliveryAddress[] = addressBody.addresses;
+          setAddresses(saved);
+          const preferred = saved.find((address) => address.isDefault);
+          if (preferred) {
+            setAddressChoice(preferred.id);
+            setCustomer((current) => ({
+              ...current,
+              name: preferred.recipientName,
+              phone: preferred.phone,
+              address: preferred.address,
+              city: preferred.city,
+            }));
+          }
+        }
+      })
+      .catch((cause) => {
+        if (active) setAccountNotice((cause as Error).message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  function chooseAddress(id: string) {
+    setAddressChoice(id);
+    const address = addresses.find((saved) => saved.id === id);
+    if (!address) {
+      setCustomer((current) => ({
+        ...current,
+        ...accountContact,
+        address: "",
+        city: "",
+      }));
+      return;
+    }
+    setCustomer((current) => ({
+      ...current,
+      name: address.recipientName,
+      phone: address.phone,
+      address: address.address,
+      city: address.city,
+    }));
+  }
   let totals: ReturnType<typeof quote> | null = null;
   let bagError = "";
   try {
@@ -42,7 +132,7 @@ export function Checkout() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          customer,
+          customer: { ...customer, whatsappUpdates: whatsappConsent },
           lines: cart,
           expectedTotal: totals.total,
           idempotencyKey: attempt.current.key,
@@ -78,6 +168,11 @@ export function Checkout() {
           Order <strong>{result.reference}</strong> has been received.
         </p>
         <p>{money(result.total)} · Cash on delivery</p>
+        <p>
+          {result.demo
+            ? "In the live store, the order number is emailed and WhatsApp asks you to confirm or cancel after review."
+            : "We’ll email your order number. WhatsApp will ask you to confirm or cancel after the store reviews your order."}
+        </p>
         {result.demo && (
           <div className="sample-callout">
             Development order. No payment or delivery will be arranged.
@@ -113,10 +208,30 @@ export function Checkout() {
         <h1>
           Make it <em>yours.</em>
         </h1>
-        <p>Guest checkout · Pakistan</p>
+        <p>
+          {signedIn
+            ? "Your saved details · Pakistan"
+            : "Guest checkout · Pakistan"}
+        </p>
       </div>
       <div className="checkout-grid">
         <form onSubmit={submit} className="checkout-form">
+          {signedIn ? (
+            <p className="account-note">
+              Signed in. Your name, email and WhatsApp number are filled from{" "}
+              <Link href="/account">your account</Link>.
+            </p>
+          ) : (
+            <p className="account-note">
+              Have an account? <Link href="/account">Sign in</Link> for faster
+              checkout, or continue as a guest.
+            </p>
+          )}
+          {accountNotice && !signedIn && (
+            <p className="error-message" role="status">
+              {accountNotice}
+            </p>
+          )}
           {mode === "development" && (
             <div className="sample-callout">
               Development checkout. Use fictional details; no delivery will be
@@ -129,6 +244,29 @@ export function Checkout() {
             </div>
           )}
           <h2>Where should it go?</h2>
+          {signedIn && (
+            <>
+              <label>
+                Saved delivery address
+                <select
+                  value={addressChoice}
+                  onChange={(event) => chooseAddress(event.target.value)}
+                >
+                  <option value="">Enter a different address</option>
+                  {addresses.map((address) => (
+                    <option value={address.id} key={address.id}>
+                      {address.label} · {address.city}
+                      {address.isDefault ? " · Default" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="account-note">
+                Manage saved addresses in{" "}
+                <Link href="/account">your account profile</Link>.
+              </p>
+            </>
+          )}
           <div className="form-grid">
             {(
               [
@@ -170,6 +308,9 @@ export function Checkout() {
                   value={customer[field.name]}
                   placeholder={field.placeholder}
                   maxLength={field.maxLength}
+                  readOnly={
+                    signedIn && ["name", "email", "phone"].includes(field.name)
+                  }
                   onChange={(e) =>
                     setCustomer({ ...customer, [field.name]: e.target.value })
                   }
@@ -194,6 +335,18 @@ export function Checkout() {
           <div className="country-note">
             Delivery country <strong>Pakistan</strong>
           </div>
+          <label className="check-row whatsapp-consent">
+            <input
+              type="checkbox"
+              required
+              checked={whatsappConsent}
+              onChange={(event) => setWhatsappConsent(event.target.checked)}
+            />
+            <span>
+              I agree to receive WhatsApp messages about this order, including a
+              confirm-or-cancel request after review.
+            </span>
+          </label>
           <h2>Payment method</h2>
           <div className="payment-option">
             <span className="radio-dot" />

@@ -797,6 +797,117 @@ footer {
   padding-block: 45px 85px;
   min-height: 60vh;
 }
+.account-page {
+  max-width: 850px;
+}
+.account-page h1 {
+  margin-bottom: 22px;
+}
+.account-page > h2 {
+  margin: 38px 0 17px;
+}
+.account-intro {
+  max-width: 570px;
+  color: var(--muted);
+  margin-bottom: 24px;
+}
+.account-form {
+  max-width: 520px;
+}
+.account-note {
+  padding: 14px;
+  background: #eee8db;
+  font-size: 12px;
+}
+.account-note a {
+  text-decoration: underline;
+}
+.account-mode-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 17px;
+}
+.account-profile {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.account-profile > div {
+  flex: 1;
+}
+.account-profile p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.account-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 20px;
+  margin: 38px 0 17px;
+}
+.account-section-heading h2 {
+  font-size: 28px;
+}
+.account-section-heading span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.account-addresses {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.account-address {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 17px;
+}
+.account-address > div > strong {
+  margin-right: 12px;
+}
+.account-address p {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 5px;
+}
+.account-address-actions {
+  display: flex;
+  gap: 8px;
+}
+.account-address-actions .button {
+  padding: 10px 14px;
+}
+.account-form h3 {
+  margin-bottom: 10px;
+}
+.account-orders article {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.account-orders article:last-child {
+  border-bottom: 0;
+}
+.account-orders small {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.whatsapp-consent {
+  align-items: flex-start;
+  font-size: 11px;
+}
+.whatsapp-consent input {
+  margin-top: 5px;
+}
 .page-heading {
   padding: 15px 0 35px;
   max-width: 650px;
@@ -2175,5 +2286,16 @@ details p {
   }
   .admin-panel {
     padding: 18px;
+  }
+  .account-profile {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .account-address {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .account-address-actions {
+    grid-column: 2;
+    flex-wrap: wrap;
   }
 }

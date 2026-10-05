@@ -74,6 +74,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
           >
             A little help
           </Link>
+          <Link
+            href="/account"
+            aria-current={pathname.startsWith("/account") ? "page" : undefined}
+          >
+            My account
+          </Link>
         </nav>
         <div className="header-actions">
           <button
@@ -121,6 +127,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               English storefront · Prices in PKR.
             </p>
             <Link href="/track">Track your order</Link>
+            <Link href="/account">My account</Link>
             <Link href="/policies">Store policies</Link>
             <Link href="/admin" className="admin-link">
               Business dashboard <ArrowUpRight size={14} />

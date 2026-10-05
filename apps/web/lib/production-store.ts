@@ -71,6 +71,7 @@ type DbOrder = {
   total_minor: number;
   carrier: string;
   tracking_number: string;
+  customer_response: "pending" | "confirmed" | "cancelled" | null;
   order_items: {
     variant_id: string;
     product_name: string;
@@ -107,6 +108,7 @@ export async function remoteDashboard() {
       total: o.total_minor,
       carrier: o.carrier,
       trackingNumber: o.tracking_number,
+      customerResponse: o.customer_response || undefined,
       paymentMethod: "cod" as const,
       demo: false,
       lines: o.order_items.map((l) => ({
@@ -125,6 +127,7 @@ export async function remoteCreateOrder(input: {
   lines: CartLine[];
   idempotencyKey: string;
   expectedTotal?: number;
+  customerId?: string;
 }) {
   if (!launchConfigured())
     throw new Error("Our store is getting ready. Ordering will open soon.");
@@ -146,7 +149,9 @@ export async function remoteCreateOrder(input: {
     .map((l) => ({ productId: l.productId, quantity: l.quantity }))
     .sort((a, b) => a.productId.localeCompare(b.productId));
   const fingerprint = createHash("sha256")
-    .update(JSON.stringify({ customer, lines }))
+    .update(
+      JSON.stringify({ customer, lines, customerId: input.customerId || null }),
+    )
     .digest("hex");
   const trackingToken = createHmac("sha256", process.env.ORDER_TRACKING_SECRET!)
     .update(input.idempotencyKey)
@@ -160,6 +165,7 @@ export async function remoteCreateOrder(input: {
       p_fingerprint: fingerprint,
       p_expected_total: input.expectedTotal,
       p_tracking_hash: createHash("sha256").update(trackingToken).digest("hex"),
+      p_customer_id: input.customerId || null,
     },
   );
   return { ...result, demo: false, trackingToken };
@@ -183,12 +189,28 @@ export async function remoteUpdateOrder(
     (input.trackingNumber?.length || 0) > 150
   )
     throw new Error("Tracking details are too long.");
-  return rpc("change_order_status", {
+  const confirming = input.status.toLowerCase() === "confirmed";
+  const actionSecret = process.env.WHATSAPP_ACTION_SECRET;
+  if (confirming && !actionSecret)
+    throw new Error("Order confirmation is not configured.");
+  const actionToken = (action: "confirm" | "cancel") =>
+    createHmac("sha256", actionSecret!)
+      .update(`${input.id}:${action}`)
+      .digest("hex");
+  const confirmToken = confirming ? actionToken("confirm") : "";
+  const cancelToken = confirming ? actionToken("cancel") : "";
+  return rpc("change_order_status_secure", {
     p_id: input.id,
     p_status: input.status.toLowerCase(),
     p_carrier: input.carrier || "",
     p_tracking: input.trackingNumber || "",
     p_actor: actor,
+    p_confirm_hash: confirming
+      ? createHash("sha256").update(confirmToken).digest("hex")
+      : null,
+    p_cancel_hash: confirming
+      ? createHash("sha256").update(cancelToken).digest("hex")
+      : null,
   });
 }
 export async function remoteUpdateSettings(input: unknown, actor: string) {

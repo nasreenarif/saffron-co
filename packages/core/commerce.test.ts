@@ -80,9 +80,13 @@ test("validates and normalizes Pakistan delivery information", () => {
     phone: "+92 300 1234567",
     address: "123 Sample Street",
     city: "Lahore",
+    whatsappUpdates: true,
   };
   assert.equal(validateCustomer(customer).phone, "+923001234567");
   assert.equal(validateCustomer(customer).name, "Sample Customer");
+  assert.throws(() =>
+    validateCustomer({ ...customer, whatsappUpdates: false }),
+  );
   for (const invalid of [
     { ...customer, email: "invalid" },
     { ...customer, phone: "123" },

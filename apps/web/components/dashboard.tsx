@@ -194,7 +194,10 @@ export function Dashboard() {
                     {data.products.filter((p) => p.approved).length} of{" "}
                     {data.products.length}
                   </li>
-                  <li>Emails awaiting delivery: {data.notifications.length}</li>
+                  <li>
+                    Email and WhatsApp notifications awaiting delivery:{" "}
+                    {data.notifications.length}
+                  </li>
                 </ul>
                 <p>
                   Products need verified ingredients, directions and precautions
@@ -214,7 +217,7 @@ export function Dashboard() {
                       setMessage(
                         body.error ||
                           body.message ||
-                          `Emails sent: ${body.sent}; failed: ${body.failed}`,
+                          `Notifications sent: ${body.sent}; failed: ${body.failed}`,
                       );
                       await load();
                     } catch {
@@ -224,7 +227,7 @@ export function Dashboard() {
                     }
                   }}
                 >
-                  Process pending emails
+                  Process pending notifications
                 </button>
               </section>
             )}
@@ -326,6 +329,7 @@ export function Dashboard() {
                         key={o.id + "-" + o.status}
                         order={o}
                         busy={busy}
+                        mode={data.mode}
                         onSave={(input) =>
                           void update({ type: "order", ...input })
                         }
@@ -541,10 +545,12 @@ function SettingsEditor({
 function OrderEditor({
   order: o,
   busy,
+  mode,
   onSave,
 }: {
   order: Order;
   busy: boolean;
+  mode: string;
   onSave: (input: {
     id: string;
     status: string;
@@ -577,6 +583,16 @@ function OrderEditor({
         <p>
           {o.customer.phone} · {o.customer.email}
         </p>
+        {o.customerResponse && (
+          <p>
+            Customer WhatsApp response:{" "}
+            <strong>
+              {o.customerResponse === "pending"
+                ? "Awaiting confirm or cancel"
+                : o.customerResponse}
+            </strong>
+          </p>
+        )}
         {o.lines.map((l) => (
           <p key={l.productId}>
             {l.name} × {l.quantity} · {money(l.unitPrice * l.quantity)}
@@ -609,6 +625,14 @@ function OrderEditor({
               ))}
             </select>
           </label>
+          {mode === "production" &&
+            o.status === "New" &&
+            status === "Confirmed" && (
+              <p className="account-note">
+                Saving approval queues an email and a WhatsApp message with
+                customer confirm/cancel buttons.
+              </p>
+            )}
           {status === "Dispatched" && (
             <>
               <label>

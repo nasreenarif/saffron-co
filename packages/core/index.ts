@@ -128,6 +128,7 @@ export type Customer = {
   phone: string;
   address: string;
   city: string;
+  whatsappUpdates: boolean;
 };
 export type Order = {
   id: string;
@@ -150,6 +151,7 @@ export type Order = {
   fingerprint: string;
   trackingNumber?: string;
   carrier?: string;
+  customerResponse?: "pending" | "confirmed" | "cancelled";
 };
 export const orderStatuses = [
   "New",
@@ -329,7 +331,10 @@ export function validateCustomer(input: unknown): Customer {
     phone: get("phone").replace(/[\s()-]/g, ""),
     address: get("address"),
     city: get("city"),
+    whatsappUpdates: record.whatsappUpdates === true,
   };
+  if (!customer.whatsappUpdates)
+    throw new Error("Agree to receive order updates on WhatsApp to continue.");
   if (customer.name.length < 2 || customer.name.length > 80)
     throw new Error("Enter a name between 2 and 80 characters.");
   if (

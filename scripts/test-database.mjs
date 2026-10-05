@@ -12,6 +12,8 @@ await db.exec(
 for (const file of [
   "0001_store_foundation.sql",
   "0002_commerce_operations.sql",
+  "0003_customer_accounts_whatsapp.sql",
+  "0004_customer_profiles_addresses.sql",
 ])
   await db.exec(
     (await readFile("supabase/migrations/" + file, "utf8")).replace(
@@ -59,7 +61,112 @@ const customer = {
   phone: "03001234567",
   address: "123 Fictional Street",
   city: "Lahore",
+  whatsappUpdates: true,
 };
+const address = await db.query(
+  "select save_customer_address($1,$2) as address",
+  [
+    actor,
+    {
+      label: "Home",
+      recipientName: "Test Customer",
+      phone: "03001234567",
+      address: "123 Fictional Street",
+      city: "Lahore",
+      isDefault: false,
+    },
+  ],
+);
+const savedAddress = address.rows[0].address;
+assert.equal(savedAddress.is_default, true);
+assert.equal(savedAddress.phone, "+923001234567");
+const workAddress = (
+  await db.query("select save_customer_address($1,$2) as address", [
+    actor,
+    {
+      label: "Work",
+      recipientName: "Test Customer",
+      phone: "+923001234567",
+      address: "456 Fictional Avenue",
+      city: "Karachi",
+      isDefault: true,
+    },
+  ])
+).rows[0].address;
+assert.equal(workAddress.is_default, true);
+assert.equal(
+  (
+    await db.query("select is_default from customer_addresses where id=$1", [
+      savedAddress.id,
+    ])
+  ).rows[0].is_default,
+  false,
+);
+await db.query("select delete_customer_address($1,$2)", [
+  actor,
+  workAddress.id,
+]);
+assert.equal(
+  (
+    await db.query("select is_default from customer_addresses where id=$1", [
+      savedAddress.id,
+    ])
+  ).rows[0].is_default,
+  true,
+);
+for (let index = 1; index < 10; index++)
+  await db.query("select save_customer_address($1,$2)", [
+    actor,
+    {
+      label: `Saved ${index}`,
+      recipientName: "Test Customer",
+      phone: "03001234567",
+      address: `${index} Fictional Street`,
+      city: "Lahore",
+      isDefault: false,
+    },
+  ]);
+assert.equal(
+  (
+    await db.query(
+      "select count(*)::int as count from customer_addresses where customer_id=$1",
+      [actor],
+    )
+  ).rows[0].count,
+  10,
+);
+await assert.rejects(() =>
+  db.query("select save_customer_address($1,$2)", [
+    actor,
+    {
+      label: "Too many",
+      recipientName: "Test Customer",
+      phone: "03001234567",
+      address: "789 Fictional Street",
+      city: "Lahore",
+      isDefault: false,
+    },
+  ]),
+);
+await assert.rejects(() =>
+  db.query("select delete_customer_address($1,$2)", [
+    "33333333-3333-4333-8333-333333333333",
+    savedAddress.id,
+  ]),
+);
+await assert.rejects(() =>
+  db.query("select save_customer_address($1,$2)", [
+    actor,
+    {
+      label: "",
+      recipientName: "Test Customer",
+      phone: "123",
+      address: "short",
+      city: "Lahore",
+      isDefault: false,
+    },
+  ]),
+);
 const args = [
   customer,
   [{ productId: id, quantity: 2 }],
@@ -67,20 +174,136 @@ const args = [
   "fingerprint-a",
   "tracking-a",
   315000,
+  actor,
 ];
 const place = async (a) =>
-  (await db.query("select place_cod_order($1,$2,$3,$4,$5,$6) as result", a))
+  (await db.query("select place_cod_order($1,$2,$3,$4,$5,$6,$7) as result", a))
     .rows[0].result;
 const first = await place(args);
 assert.equal(first.total, 315000);
 assert.deepEqual(await place(args), first);
 assert.equal(
+  (
+    await db.query("select customer_id from orders where reference=$1", [
+      first.reference,
+    ])
+  ).rows[0].customer_id,
+  actor,
+);
+assert.equal(
   (await db.query("select stock from variants where id=$1", [id])).rows[0]
     .stock,
   1,
 );
+await db.query("update variants set stock=3 where id=$1", [id]);
+const whatsappOrder = await place([
+  customer,
+  [{ productId: id, quantity: 1 }],
+  "test-whatsapp-order-123",
+  "fingerprint-whatsapp",
+  "tracking-whatsapp",
+  170000,
+  actor,
+]);
+const whatsappOrderId = (
+  await db.query("select id from orders where reference=$1", [
+    whatsappOrder.reference,
+  ])
+).rows[0].id;
+const confirmHash = "a".repeat(64);
+const cancelHash = "b".repeat(64);
+await db.query("select change_order_status_secure($1,$2,$3,$4,$5,$6,$7)", [
+  whatsappOrderId,
+  "confirmed",
+  "",
+  "",
+  actor,
+  confirmHash,
+  cancelHash,
+]);
+const customerReply = (
+  await db.query("select respond_to_order($1,$2,$3,$4,$5) as result", [
+    "wamid.test.customer-confirmation",
+    whatsappOrderId,
+    "confirm",
+    "923001234567",
+    confirmHash,
+  ])
+).rows[0].result;
+assert.equal(customerReply.response, "confirm");
+const duplicateReply = (
+  await db.query("select respond_to_order($1,$2,$3,$4,$5) as result", [
+    "wamid.test.customer-confirmation",
+    whatsappOrderId,
+    "confirm",
+    "923001234567",
+    confirmHash,
+  ])
+).rows[0].result;
+assert.equal(duplicateReply.duplicate, true);
+assert.equal(
+  (
+    await db.query("select customer_response from orders where id=$1", [
+      whatsappOrderId,
+    ])
+  ).rows[0].customer_response,
+  "confirmed",
+);
+const cancelOrder = await place([
+  customer,
+  [{ productId: id, quantity: 1 }],
+  "test-whatsapp-cancel-123",
+  "fingerprint-whatsapp-cancel",
+  "tracking-whatsapp-cancel",
+  170000,
+  actor,
+]);
+const cancelOrderId = (
+  await db.query("select id from orders where reference=$1", [
+    cancelOrder.reference,
+  ])
+).rows[0].id;
+await db.query("select change_order_status_secure($1,$2,$3,$4,$5,$6,$7)", [
+  cancelOrderId,
+  "confirmed",
+  "",
+  "",
+  actor,
+  confirmHash,
+  cancelHash,
+]);
+await db.query("select respond_to_order($1,$2,$3,$4,$5)", [
+  "wamid.test.customer-cancellation",
+  cancelOrderId,
+  "cancel",
+  "923001234567",
+  cancelHash,
+]);
+assert.equal(
+  (await db.query("select status from orders where id=$1", [cancelOrderId]))
+    .rows[0].status,
+  "cancelled",
+);
+assert.equal(
+  (await db.query("select stock from variants where id=$1", [id])).rows[0]
+    .stock,
+  2,
+);
+await db.query("select respond_to_order($1,$2,$3,$4,$5)", [
+  "wamid.test.customer-cancellation-repeat",
+  cancelOrderId,
+  "cancel",
+  "923001234567",
+  cancelHash,
+]);
+assert.equal(
+  (await db.query("select stock from variants where id=$1", [id])).rows[0]
+    .stock,
+  2,
+);
+await db.query("update variants set stock=1 where id=$1", [id]);
 await assert.rejects(() =>
-  place([...args.slice(0, 3), "different", "tracking-a", 315000]),
+  place([...args.slice(0, 3), "different", "tracking-a", 315000, actor]),
 );
 await assert.rejects(() =>
   place([
@@ -90,6 +313,7 @@ await assert.rejects(() =>
     "fingerprint-b",
     "tracking-b",
     315000,
+    actor,
   ]),
 );
 await assert.rejects(() =>
@@ -100,6 +324,7 @@ await assert.rejects(() =>
     "fingerprint-price",
     "tracking-price",
     1,
+    actor,
   ]),
 );
 assert.equal(
@@ -144,7 +369,31 @@ assert.equal(
 assert.equal(
   (
     await db.query(
-      "select has_function_privilege('anon','public.place_cod_order(jsonb,jsonb,text,text,text,bigint)','execute') as allowed",
+      "select has_function_privilege('anon','public.place_cod_order(jsonb,jsonb,text,text,text,bigint,uuid)','execute') as allowed",
+    )
+  ).rows[0].allowed,
+  false,
+);
+assert.equal(
+  (
+    await db.query(
+      "select has_function_privilege('anon','public.respond_to_order(text,uuid,text,text,text)','execute') as allowed",
+    )
+  ).rows[0].allowed,
+  false,
+);
+assert.equal(
+  (
+    await db.query(
+      "select has_function_privilege('authenticated','public.change_order_status_secure(uuid,text,text,text,uuid,text,text)','execute') as allowed",
+    )
+  ).rows[0].allowed,
+  false,
+);
+assert.equal(
+  (
+    await db.query(
+      "select has_table_privilege('anon','public.whatsapp_inbound_events','select') as allowed",
     )
   ).rows[0].allowed,
   false,
@@ -158,7 +407,7 @@ assert.equal(
   false,
 );
 const jobs = (await db.query("select * from claim_notifications()")).rows;
-assert.equal(jobs.length, 2);
+assert.equal(jobs.length, 6);
 assert.equal(
   (await db.query("select * from claim_notifications()")).rows.length,
   0,
@@ -174,9 +423,10 @@ await assert.rejects(() =>
     "fingerprint-c",
     "tracking-c",
     170000,
+    actor,
   ]),
 );
 await db.close();
 console.log(
-  "PASS: production schema, atomic orders, idempotency, stock restoration, product updates, approval gate, restricted RPC grants, and exclusive notification claims.",
+  "PASS: production schema, customer address ownership/defaulting, atomic orders, idempotency, stock restoration, product updates, approval gate, restricted RPC grants, and exclusive notification claims.",
 );

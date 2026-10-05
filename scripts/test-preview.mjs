@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-const base = "http://127.0.0.1:3100";
+const base = process.env.TEST_BASE_URL || "http://127.0.0.1:3100";
 async function request(path, method = "GET", body) {
   const r = await fetch(base + path, {
     method,
@@ -19,12 +19,13 @@ const input = {
     phone: "03001234567",
     address: "123 Fictional Test Street",
     city: "Lahore",
+    whatsappUpdates: true,
   },
   lines: [{ productId: product.id, quantity: 1, price: 1 }],
   idempotencyKey: randomUUID(),
 };
 const first = await request("/api/orders", "POST", input);
-assert.equal(first.status, 201);
+assert.equal(first.status, 201, JSON.stringify(first.data));
 assert.equal(
   first.data.total,
   product.price + (product.price >= 300000 ? 0 : 25000),

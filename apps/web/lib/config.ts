@@ -15,7 +15,15 @@ export function launchConfigured() {
     hasDatabase() &&
     process.env.LAUNCH_APPROVED === "true" &&
     !!process.env.ORDER_TRACKING_SECRET &&
+    !!process.env.WHATSAPP_ACTION_SECRET &&
+    process.env.WHATSAPP_ACTION_SECRET.length >= 32 &&
     !!process.env.RESEND_API_KEY &&
-    !!process.env.EMAIL_FROM
+    !!process.env.EMAIL_FROM &&
+    !!process.env.META_WHATSAPP_ACCESS_TOKEN &&
+    !!process.env.META_WHATSAPP_PHONE_NUMBER_ID &&
+    !!process.env.META_WHATSAPP_APP_SECRET &&
+    !!process.env.META_WHATSAPP_VERIFY_TOKEN &&
+    !!process.env.META_WHATSAPP_CONFIRM_TEMPLATE &&
+    /^v\d+\.\d+$/.test(process.env.META_WHATSAPP_GRAPH_API_VERSION || "")
   );
 }

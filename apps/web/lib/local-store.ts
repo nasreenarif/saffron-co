@@ -91,6 +91,7 @@ export async function createOrder(input: {
   lines: CartLine[];
   idempotencyKey: string;
   expectedTotal?: number;
+  customerId?: string;
 }) {
   requirePreview();
   const customer = validateCustomer(input.customer);

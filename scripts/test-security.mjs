@@ -35,6 +35,71 @@ assert.equal(
   400,
 );
 assert.equal((await fetch(base + "/api/notifications")).status, 401);
+assert.equal((await fetch(base + "/api/customer-addresses")).status, 401);
+assert.equal(
+  (
+    await request(
+      "/api/customer-auth",
+      { action: "signup" },
+      { Origin: "https://unrelated.example" },
+    )
+  ).status,
+  403,
+);
+assert.equal(
+  (
+    await request(
+      "/api/customer-auth",
+      {
+        action: "change-password",
+        currentPassword: "current-password",
+        password: "new-password-long-enough",
+      },
+      { Origin: base },
+    )
+  ).status,
+  401,
+);
+assert.equal(
+  (
+    await request(
+      "/api/customer-addresses",
+      {
+        label: "Home",
+        recipientName: "Test Customer",
+        phone: "03001234567",
+        address: "123 Fictional Street",
+        city: "Lahore",
+        isDefault: true,
+      },
+      { Origin: base },
+    )
+  ).status,
+  401,
+);
+assert.equal(
+  (
+    await request(
+      "/api/customer-auth",
+      {
+        action: "reset-password",
+        password: "new-password-long-enough",
+      },
+      { Origin: base },
+    )
+  ).status,
+  401,
+);
+assert.equal(
+  (
+    await fetch(base + "/api/webhooks/whatsapp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    })
+  ).status,
+  401,
+);
 if (process.env.TEST_PRODUCTION === "true") {
   assert.equal((await fetch(base + "/api/admin")).status, 401);
   assert.equal((await fetch(base + "/api/auth")).status, 401);
