@@ -50,7 +50,7 @@ Set `EXPO_PUBLIC_API_URL` to the deployed HTTPS website origin; this URL is publ
 
 ## Outstanding release dependencies
 
-- Hosting, sending domain, scheduler and monitoring must be configured and tested. Supabase is connected; the owner email is verified and its owner role is assigned. Owner authenticator enrollment must be completed on the sign-in screen. Broader inbox delivery still requires a verified sender.
+- Hosting, sending domain, scheduler and monitoring must be configured and tested. Supabase is connected; the owner email is verified, its owner role is assigned, and its TOTP authenticator is verified. The owner has confirmed successful dashboard access. Broader inbox delivery still requires a verified sender.
 - Actual products, supplier labels, delivery process, contact details and policies remain business inputs.
 - Review the mobile toolchain's dependency advisories before distributing native builds; do not force a major Expo downgrade as an automated fix.
 - No online payment provider, automatic courier booking, live backup service or app-store release has been activated.
