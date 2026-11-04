@@ -21,7 +21,10 @@ type LocalData = {
   users: LocalUser[];
   sessions: { hash: string; userId: string; expires: number }[];
 };
-const filename = path.join(process.cwd(), ".data", "customer-accounts.json");
+const filename = path.join(
+  process.env.SAFFRON_DATA_DIR || path.join(process.cwd(), ".data"),
+  "customer-accounts.json",
+);
 let queue: Promise<unknown> = Promise.resolve();
 async function read(): Promise<LocalData> {
   try {

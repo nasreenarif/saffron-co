@@ -5,14 +5,12 @@ for (const host of ["localhost", "127.0.0.1"]) {
   test(`signup and sign-in work from ${host} without overriding Origin`, async ({
     page,
   }) => {
-    const origin = `http://${host}:3100`;
+    const origin = `http://${host}:${new URL(process.env.TEST_BASE_URL!).port}`;
     const catalog = await page.request.get(`${origin}/api/catalog`);
     expect((await catalog.json()).mode).toBe("development");
-    await page
-      .context()
-      .setExtraHTTPHeaders({
-        "x-forwarded-for": "origin-regression-" + randomUUID(),
-      });
+    await page.context().setExtraHTTPHeaders({
+      "x-forwarded-for": "origin-regression-" + randomUUID(),
+    });
     const email = `origin-${randomUUID()}@example.com`;
     const password = `Test-${randomUUID()}`;
     await page.goto(`${origin}/account`);

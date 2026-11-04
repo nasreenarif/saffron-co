@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { isLocal, siteOrigin, hasDatabase } from "./config";
 import { rpc, supabase } from "./supabase";
 import { allowedRequestOrigin } from "./request-origin";
+import { localStaff, StaffAuthError } from "./local-staff";
 export class HttpError extends Error {
   constructor(
     message: string,
@@ -13,9 +14,17 @@ export class HttpError extends Error {
   }
 }
 export async function requireStaff() {
-  if (isLocal()) return "local-developer";
   const token = (await cookies()).get("saffron_session")?.value;
   if (!token) throw new HttpError("Please sign in to your staff account.", 401);
+  if (isLocal()) {
+    const id = await localStaff.sessionUser(token);
+    if (!id)
+      throw new HttpError(
+        "Your session has expired. Please sign in again.",
+        401,
+      );
+    return id;
+  }
   let user: { id: string };
   try {
     user = await supabase("/auth/v1/user", {}, token);
@@ -96,7 +105,10 @@ export function errorResponse(error: unknown) {
           : "Unable to complete the request.",
     },
     {
-      status: error instanceof HttpError ? error.status : 400,
+      status:
+        error instanceof HttpError || error instanceof StaffAuthError
+          ? error.status
+          : 400,
       headers: { "Cache-Control": "no-store" },
     },
   );

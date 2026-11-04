@@ -19,7 +19,10 @@ type Store = {
   orders: (Order & { trackingToken?: string })[];
   settings?: StoreSettings;
 };
-const file = path.join(process.cwd(), ".data", "preview-store.json");
+const file = path.join(
+  process.env.SAFFRON_DATA_DIR || path.join(process.cwd(), ".data"),
+  "preview-store.json",
+);
 let queue: Promise<unknown> = Promise.resolve();
 export function requirePreview() {
   if (

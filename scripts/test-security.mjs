@@ -35,6 +35,12 @@ assert.equal(
   400,
 );
 assert.equal((await fetch(base + "/api/notifications")).status, 401);
+assert.equal((await fetch(base + "/api/admin")).status, 401);
+assert.equal((await fetch(base + "/api/auth")).status, 401);
+assert.equal(
+  (await request("/api/notifications", {}, { Origin: base })).status,
+  401,
+);
 if (process.env.TEST_PRODUCTION === "true") {
   assert.equal((await fetch(base + "/api/admin")).status, 401);
   assert.equal((await fetch(base + "/api/auth")).status, 401);

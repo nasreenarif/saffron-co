@@ -34,6 +34,7 @@ export default function Login() {
             const body = await r.json();
             if (!r.ok) throw new Error(body.error);
             router.replace("/admin");
+            router.refresh();
           } catch (e) {
             setError((e as Error).message);
           } finally {

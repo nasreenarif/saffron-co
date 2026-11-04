@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
+  distDir:
+    process.env.SAFFRON_BROWSER_TEST === "true" ? ".next-browser" : ".next",
   transpilePackages: ["@saffron/core"],
   poweredByHeader: false,
   async headers() {

@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-const base = "http://127.0.0.1:3100";
+const base = process.env.TEST_BASE_URL || "http://127.0.0.1:3100";
+const staffCookie = process.env.TEST_STAFF_COOKIE;
+assert.ok(
+  staffCookie,
+  "Set TEST_STAFF_COOKIE to an authenticated local staff session before running order cleanup checks.",
+);
+assert.equal(
+  (await fetch(base + "/api/admin", { headers: { Cookie: staffCookie } }))
+    .status,
+  200,
+);
 const password = "Test-" + randomUUID(),
   email = "account-" + randomUUID() + "@example.com";
 async function req(method, body, cookie = "", path = "/api/customer") {
@@ -123,13 +133,19 @@ assert.equal(restored.body.address.region, address.region);
 assert.equal(restored.body.address.postalCode, address.postalCode);
 await req("DELETE", null, login.cookie);
 await req("DELETE", null, other.cookie);
-const dashboard = await (await fetch(base + "/api/admin")).json();
+const dashboard = await (
+  await fetch(base + "/api/admin", { headers: { Cookie: staffCookie } })
+).json();
 const saved = dashboard.orders.find(
   (o) => o.reference === order.body.reference,
 );
 const cancelled = await fetch(base + "/api/admin", {
   method: "PATCH",
-  headers: { "Content-Type": "application/json", Origin: base },
+  headers: {
+    "Content-Type": "application/json",
+    Origin: base,
+    Cookie: staffCookie,
+  },
   body: JSON.stringify({ type: "order", id: saved.id, status: "Cancelled" }),
 });
 assert.equal(cancelled.status, 200);

@@ -1,7 +1,7 @@
-import { test, expect, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { test, expect, baseURL as base } from "./fixtures";
 import { randomUUID } from "node:crypto";
 
-const base = "http://127.0.0.1:3100";
 const address = {
   name: "Delivery Recipient",
   email: "unused@example.com",
@@ -210,6 +210,7 @@ test("failed save keeps edits and never reports success or overwrites the saved 
 
 test("checkout uses the saved recipient and account email; confirmation and order history work", async ({
   page,
+  staffApi,
 }) => {
   const account = await signup(page);
   await saveAddress(page);
@@ -238,7 +239,7 @@ test("checkout uses the saved recipient and account email; confirmation and orde
     const created = await response;
     expect(created.status()).toBe(201);
     const order = await created.json();
-    const dashboard = await (await page.request.get("/api/admin")).json();
+    const dashboard = await (await staffApi.get("/api/admin")).json();
     orderId = dashboard.orders.find(
       (o: { reference: string }) => o.reference === order.reference,
     )?.id;
@@ -264,7 +265,7 @@ test("checkout uses the saved recipient and account email; confirmation and orde
     if (orderId)
       expect(
         (
-          await page.request.patch("/api/admin", {
+          await staffApi.patch("/api/admin", {
             headers: { Origin: base },
             data: { type: "order", id: orderId, status: "Cancelled" },
           })
@@ -336,6 +337,7 @@ test("checkout account failure offers retry and restores details without an empt
 
 test("guest shops from the homepage, places an order and opens its private tracking link", async ({
   page,
+  staffApi,
 }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -383,7 +385,7 @@ test("guest shops from the homepage, places an order and opens its private track
     const response = await placed;
     expect(response.status()).toBe(201);
     const order = await response.json();
-    const dashboard = await (await page.request.get("/api/admin")).json();
+    const dashboard = await (await staffApi.get("/api/admin")).json();
     orderId = dashboard.orders.find(
       (o: { reference: string }) => o.reference === order.reference,
     )?.id;
@@ -408,7 +410,7 @@ test("guest shops from the homepage, places an order and opens its private track
     if (orderId)
       expect(
         (
-          await page.request.patch("/api/admin", {
+          await staffApi.patch("/api/admin", {
             headers: { Origin: base },
             data: { type: "order", id: orderId, status: "Cancelled" },
           })

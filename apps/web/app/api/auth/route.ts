@@ -9,6 +9,7 @@ import {
 } from "@/lib/security";
 import { isLocal, hasDatabase } from "@/lib/config";
 import { supabase } from "@/lib/supabase";
+import { localStaff } from "@/lib/local-staff";
 export async function GET() {
   try {
     return Response.json(
@@ -24,13 +25,32 @@ export async function POST(request: Request) {
     checkOrigin(request, true);
     await rateLimit(request, "login", 8);
     const body = await readJson(request, 3000);
-    if (typeof body.email !== "string" || typeof body.password !== "string")
+    if (
+      !body ||
+      typeof body.email !== "string" ||
+      typeof body.password !== "string" ||
+      body.email.length > 254 ||
+      !body.password.length ||
+      body.password.length > 128
+    )
       throw new HttpError("Enter your email and password.", 400);
+    if (isLocal()) {
+      const token = await localStaff.signIn(body.email, body.password);
+      (await cookies()).set("saffron_session", token, {
+        httpOnly: true,
+        secure: false,
+        sameSite: "strict",
+        path: "/",
+        maxAge: 3600,
+      });
+      return Response.json(
+        { ok: true },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     if (!hasDatabase())
       throw new HttpError(
-        isLocal()
-          ? "Staff sign-in is not configured yet. The local development dashboard is available at /admin."
-          : "Staff sign-in is temporarily unavailable. Please contact the store owner.",
+        "Staff sign-in is temporarily unavailable. Please contact the store owner.",
         503,
       );
     const response = await fetch(
@@ -62,7 +82,10 @@ export async function POST(request: Request) {
       path: "/",
       maxAge: Math.min(session.expires_in || 3600, 3600),
     });
-    return Response.json({ ok: true });
+    return Response.json(
+      { ok: true },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (e) {
     return errorResponse(e);
   }
@@ -72,12 +95,15 @@ export async function DELETE(request: Request) {
     checkOrigin(request, true);
     const jar = await cookies();
     const token = jar.get("saffron_session")?.value;
+    if (token) {
+      if (isLocal()) await localStaff.signOut(token);
+      else await supabase("/auth/v1/logout", { method: "POST" }, token);
+    }
     jar.delete("saffron_session");
-    if (token)
-      await supabase("/auth/v1/logout", { method: "POST" }, token).catch(
-        () => {},
-      );
-    return Response.json({ ok: true });
+    return Response.json(
+      { ok: true },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (e) {
     return errorResponse(e);
   }

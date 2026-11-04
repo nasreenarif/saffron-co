@@ -4,11 +4,13 @@ English skincare storefront, business dashboard and React Native mobile app for 
 
 ## Local development
 
-Continue development from `codex/customer-flow-fixes`, the owner's selected local version. See [the recorded foundation decision](docs/customer-validation.md#selected-development-foundation) before integrating the different account implementation on remote `main`.
+Continue development from `main`, which now contains the owner's selected local version and tested fixes. See [the recorded foundation decision](docs/customer-validation.md#selected-development-foundation) before reintroducing the alternative account implementation preserved in Git history.
 
 Use Node 22.19+ and npm 10+. Run `npm install`, copy `apps/web/.env.example` to `apps/web/.env.local`, and run `npm run dev`. Open http://127.0.0.1:3100. The server binds to loopback by default. Development orders are saved in the Git-ignored `apps/web/.data/preview-store.json`; use fictional customer details.
 
 Routes: storefront `/`, collection `/shop`, product pages `/products/[slug]`, checkout `/checkout`, customer tracking `/track`, help `/help`, policies `/policies`, staff login `/login`, dashboard `/admin`.
+
+Set up the local owner account by running `npm run setup:admin` in your terminal. Enter the staff email and a unique 12–128 character password; password input is hidden. Then sign in at `/login`. There is no default password or public staff signup. Customer accounts never grant staff access, even if their email matches the owner. Password and session hashes are stored in Git-ignored `apps/web/.data/staff-accounts.json`. Sessions expire after one hour and logout invalidates them on the server. To recover a forgotten local password, stop the dev server and run `npm run setup:admin -- --reset`; it requires an explicit confirmation and revokes existing staff sessions. Production staff accounts are configured separately in Supabase.
 
 ## Implemented
 
@@ -23,7 +25,7 @@ Routes: storefront `/`, collection `/shop`, product pages `/products/[slug]`, ch
 - Transactional notification queue, Resend adapter, post-response dispatch, retry endpoint and audit events.
 - Production checkout gates, no-index before launch, browser security headers and error pages.
 
-The development dashboard is accessible locally for building/testing. Deployed administration requires an authenticated staff account. Production never falls back to local JSON mutations.
+The dashboard page, admin APIs and notification controls require authenticated staff in development and production. Development mode only selects local data storage; it never bypasses authentication. Unconfigured local staff login stays locked until the terminal setup command is completed. Production never uses local staff credentials or local JSON mutations.
 
 ## Production setup
 
@@ -35,7 +37,7 @@ COD is implemented. Online payments and automatic courier booking are not implem
 
 ## Mobile
 
-`npm run mobile` starts Expo. Set `EXPO_PUBLIC_API_URL` to the website HTTPS origin for deployed use. For local phone testing, use a trusted LAN address and explicitly bind the development server to that interface. Do not expose the unauthenticated development dashboard to the internet.
+`npm run mobile` starts Expo. Set `EXPO_PUBLIC_API_URL` to the website HTTPS origin for deployed use. For local phone testing, use a trusted LAN address and explicitly bind the development server to that interface. Keep the development server private; production uses HTTPS and hosted authentication/storage.
 
 The app shares the catalog, validation, price rules and checkout API. Cart contents persist with AsyncStorage. It links to order tracking and policies. Physical-device testing and signed Android/iOS builds remain required before distribution.
 
@@ -43,11 +45,12 @@ The app shares the catalog, validation, price rules and checkout API. Cart conte
 
 - `npm test`: fifteen commerce/validation, transactional email and request-origin checks, including admin input validation, escaped HTML, order totals, private tracking, provider retry idempotency and development-only loopback aliases. The email tests use a fake transport and do not send mail.
 - `npm run test:admin`: seven admin storage scenarios in an isolated temporary directory. Covers visibility, edits, stale inventory, validation, order transitions, cancellation and settings without changing your store data.
+- `npm run test:staff`: six isolated local staff scenarios covering setup validation, hashed credentials, forged/wrong tokens, expiry, logout replay, owner reset and concurrent sessions.
 - `npm run test:admin:production`: after `npm run build`, starts a temporary production server and loopback fake Supabase service to check real route authentication/authorization, cookie flags, origin protection, validation and logout. Does not contact hosted services.
-- `npm run test:browser`: customer browser scenarios against the running local development server, using an isolated Microsoft Edge session. Covers signup/sign-in from both `localhost` and `127.0.0.1` with real browser Origin headers, address save/edit/cancel/reload, failed saves, country rules, checkout and recovery from an account-loading failure. Fictional orders are cancelled; screenshots/traces and local test accounts stay ignored by Git.
+- `npm run test:browser`: starts its own loopback test server on port 3111 with temporary data, random staff credentials and an isolated Microsoft Edge session. Its 26 scenarios include real admin authentication, customer/staff isolation, protected mutations, logout replay, signup/sign-in from both loopback hostnames, address persistence, country rules and checkout. Customer order cleanup uses a separate authenticated staff API session. Temporary accounts/orders are removed after the run; screenshots/traces remain Git-ignored. The user's running store is not modified.
 - The browser suite also contains fourteen admin scenarios with isolated response fixtures, including product/settings/order forms, failed loads/saves, revoked access, unsaved edits, email failures, sign-out and mobile layout. See [admin validation](docs/admin-validation.md) for the boundaries of these checks.
 - `node scripts/test-database.mjs`: migrations and seed in an isolated PGlite PostgreSQL engine; order totals, duplicate retries, stock rollback/restoration, product writes, approval checks, restricted RPC grants and notification claims.
-- `node scripts/test-preview.mjs`: running local API integration checks; creates a fictional order and leaves it cancelled.
+- `node scripts/test-preview.mjs` and `node scripts/test-customers.mjs`: optional running local API integration checks. Require `TEST_STAFF_COOKIE` for authorized order inspection/cleanup; set `TEST_BASE_URL` for the intended local instance. Prefer the isolated browser suite for routine validation.
 - `node scripts/test-security.mjs`: running-server origin, payload-size, tracking and scheduler access checks.
 - Set `TEST_BASE_URL` and `TEST_PRODUCTION=true` to test a production-mode server's authentication and closed-launch behavior.
 - `npm run typecheck`, `npm run build`, and `npm run export:android --workspace @saffron/mobile`.

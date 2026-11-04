@@ -173,7 +173,9 @@ export function Dashboard() {
               const r = await fetch("/api/auth", { method: "DELETE" });
               if (!r.ok)
                 throw new Error("Unable to sign out. Please try again.");
-              router.replace(data?.mode === "development" ? "/" : "/login");
+              setData(null);
+              router.replace("/login");
+              router.refresh();
             } catch (e) {
               setFailure((e as Error).message);
             } finally {
@@ -181,7 +183,7 @@ export function Dashboard() {
             }
           }}
         >
-          {data?.mode === "development" ? "Leave dashboard" : "Sign out"}
+          Sign out
         </button>
       </aside>
       <main className="admin-main">

@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-const base = "http://127.0.0.1:3100";
+const base = process.env.TEST_BASE_URL || "http://127.0.0.1:3100";
+const staffCookie = process.env.TEST_STAFF_COOKIE;
+assert.ok(
+  staffCookie,
+  "Set TEST_STAFF_COOKIE to an authenticated local staff session before running API mutation checks.",
+);
 async function request(path, method = "GET", body) {
   const r = await fetch(base + path, {
     method,
-    headers: { "Content-Type": "application/json", Origin: base },
+    headers: {
+      "Content-Type": "application/json",
+      Origin: base,
+      Cookie: staffCookie,
+    },
     body: body ? JSON.stringify(body) : undefined,
   });
   return { status: r.status, data: await r.json() };

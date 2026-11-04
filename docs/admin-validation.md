@@ -1,6 +1,6 @@
 # Admin validation — November 3, 2026
 
-The selected local version remains the foundation on `codex/customer-flow-fixes`. The separate account/WhatsApp implementation on remote `main` was not merged.
+The selected local version is now on `main`. The alternative account/WhatsApp implementation is preserved in Git history rather than combined with the selected account system.
 
 ## Bugs fixed
 
@@ -12,7 +12,7 @@ The selected local version remains the foundation on `codex/customer-flow-fixes`
 - Settings refresh from the saved response. Product/settings edits warn before being discarded; confirmed refreshes restore saved values even if the refresh request fails. Controls are locked while saving.
 - Order search has an empty state and no longer affects the Overview list. The value metric now accurately describes non-cancelled orders.
 - Dispatch rejects missing/null/blank/oversized courier details; accepted details are trimmed. Completed/cancelled orders cannot be reopened, and cancellation restores stock once.
-- Local staff sign-in without Supabase returns a useful setup message. The development workspace has a Leave dashboard action; production still requires authenticated staff.
+- Removed the development staff bypass. `/admin` checks the staff session on the server; admin read/write and notification APIs require it independently. Local staff uses a separate terminal-provisioned owner account with scrypt password hashes and hashed, expiring opaque sessions. Customer signup cannot create staff. Sign out revokes the server-side session and returns to staff login; reset revokes all old sessions. An unconfigured local owner account fails closed.
 
 Product descriptions already persisted correctly; the regression test verifies this rather than claiming a fix.
 
@@ -20,15 +20,17 @@ Product descriptions already persisted correctly; the regression test verifies t
 
 | Layer | Coverage |
 | --- | --- |
-| Shared tests | 11 commerce, admin-validation and email-content/provider-request checks |
+| Shared tests | 15 commerce, admin-validation, email-content/provider-request and origin checks |
+| Local staff | 6 isolated tests: unconfigured account, validation, hashed credentials, rejected password/tokens, expiry, logout replay, reset and concurrent sessions |
 | Local admin adapter | 7 scenarios using isolated temporary storage: hidden products, persisted edits, invalid/duplicate product input, stale inventory, order lifecycle, repeated cancellation and invalid settings |
 | PostgreSQL/PGlite | All four migrations, seed, stock/order atomicity, stale stock and missing comparison rejection, dispatch validation, terminal states, one-time notifications, audit-related writes and restricted RPC grants |
 | Admin browser | 14 scenarios with fake API responses: loading/retry, 401/403, product create/edit/approval, failed saves, unsaved navigation, settings refresh, search, order lifecycle, queue errors/partial failures, sign-out, failed refresh, pending-save controls and mobile layout |
-| Customer browser | 6 existing scenarios, including guest/signed-in checkout, address persistence, country restrictions and private tracking |
+| Customer browser | 8 scenarios, including guest/signed-in checkout, address persistence, country restrictions, private tracking and signup/sign-in on both local hostnames |
+| Staff authentication browser | 4 real-route scenarios: anonymous/forged access, customer/staff separation including matching emails, login persistence/cookie flags/origin protection/logout replay, and authorized settings updates |
 | Production routes | Real built Next server with a loopback fake Supabase service: staff versus customer cookies, forged/expired tokens, non-staff login, Secure/HttpOnly/SameSite cookies, no-store responses, origin checks, validation, authorized settings save, queue access and logout revocation |
 | Build | Web production build and web/mobile TypeScript checks |
 
-Browser checks watch for client exceptions and hydration warnings. Desktop/mobile screenshots are in ignored `artifacts/`. Admin UI tests use fixtures and adapter tests use temporary storage; they do not alter the user's catalog or policies. Customer regression orders remain cancelled in the local development store.
+Customer and admin UI browser checks watch for client exceptions and hydration warnings. Desktop/mobile screenshots are in ignored `artifacts/`. The browser runner starts a separate loopback server on port 3111 with its own build directory, temporary store and random staff credentials. Admin UI tests use response fixtures after real staff authentication; staff authentication tests use the actual routes. Customer cleanup uses a separate authenticated staff context. The user's accounts, catalog and orders are not used or altered; temporary test data is removed afterward.
 
 ## Deployment limits
 

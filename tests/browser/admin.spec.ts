@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { signInStaff } from "./fixtures";
 import {
   products,
   defaultSettings,
@@ -41,6 +42,7 @@ const fakeOrder: Order = {
 };
 
 async function workspace(page: Page, mode = "production") {
+  await signInStaff(page.request);
   const data = {
     products: structuredClone(products.slice(0, 2)),
     orders: [structuredClone(fakeOrder)],
@@ -466,7 +468,7 @@ test("in-flight product saves lock navigation and editor controls", async ({
   await expect(success(page)).toHaveText("Saved successfully.");
 });
 
-test("development workspace leaves to the store and remains usable on mobile", async ({
+test("development workspace signs out and remains usable on mobile", async ({
   page,
 }) => {
   await workspace(page, "development");
@@ -488,8 +490,6 @@ test("development workspace leaves to the store and remains usable on mobile", a
     path: "artifacts/admin-overview-mobile.png",
     fullPage: true,
   });
-  await page
-    .getByRole("button", { name: "Leave dashboard", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
 });

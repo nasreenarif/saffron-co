@@ -8,11 +8,13 @@
   ],
   "scripts": {
     "dev": "npm run dev --workspace @saffron/web",
+    "setup:admin": "node --experimental-strip-types scripts/setup-admin.mjs",
     "build": "npm run build --workspace @saffron/web",
     "mobile": "npm run start --workspace @saffron/mobile",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "node --experimental-strip-types --test packages/core/commerce.test.ts scripts/test-email.mjs scripts/test-origin.mjs",
-    "test:browser": "playwright test",
+    "test:browser": "node --experimental-strip-types scripts/test-browser.mjs",
+    "test:staff": "node --experimental-strip-types --test scripts/test-local-staff.mjs",
     "test:admin": "node --experimental-strip-types --test scripts/test-admin-local.mjs",
     "test:admin:production": "node scripts/test-admin-production.mjs"
   },
