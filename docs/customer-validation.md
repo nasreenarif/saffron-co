@@ -4,7 +4,9 @@ This update was made against the local country-first account implementation (`e4
 
 ## Selected development foundation
 
-The owner chose to continue with the current local version. Active development continues on `codex/customer-flow-fixes`, including the tested customer-flow changes in `5e5bbff`. Use this branch as the foundation for future work. The separate account system and WhatsApp features on remote `main` are not part of the chosen version; preserve that history without merging its competing account endpoints or `0003` migrations. Changing GitHub's default branch or replacing `main` was not part of this decision.
+The owner chose to continue with the current local version and subsequently requested merging it into `main`. The merge adopts the tested `codex/customer-flow-fixes` implementation through `b314723`, including customer-flow improvements, admin fixes and the local signup origin correction. Use `main` as the foundation for future work.
+
+Both branches' commit histories are preserved. The alternative account system and WhatsApp features from `36f29fd` remain available in Git history, but are not part of the selected implementation. Its competing account endpoints and database migrations must not be combined with the current account system without a deliberate migration plan. Apart from this documentation update, the merged files match the tested `b314723` version exactly.
 
 ## Changes
 
