@@ -2,6 +2,10 @@
 
 English skincare storefront, business dashboard and React Native mobile app for a family business starting in Pakistan. Initial categories are face wash and serum. The current catalog uses temporary names, packaging artwork and prices. No formulations or safety claims have been invented.
 
+## Hosting
+
+Netlify Free is connected to this private repository as `saffron-co-shop`. Service credentials are configured privately for production, but the website is **not live yet** because Netlify returned an internal server-function upload error. See [deployment status and resumption steps](DEPLOYMENT.md#current-hosting-status--november-4-2026). The application remains closed for ordering and restricted email testing.
+
 ## Local development
 
 Continue development from `main`, which now contains the owner's selected local version and tested fixes. See [the recorded foundation decision](docs/customer-validation.md#selected-development-foundation) before reintroducing the alternative account implementation preserved in Git history.

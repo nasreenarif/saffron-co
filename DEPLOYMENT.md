@@ -1,6 +1,6 @@
 # Saffron Co. deployment
 
-The code contains a local development adapter and a Supabase production adapter. The free Saffron Co. Supabase project in Mumbai is connected locally, with migrations 0001 through 0006 applied. A sending domain and live website deployment have not been provisioned. Product information and business policies need approval.
+The code contains a local development adapter and a Supabase production adapter. The free Saffron Co. Supabase project in Mumbai is connected locally, with migrations 0001 through 0006 applied. The Netlify Free project is provisioned, but publication is currently blocked by a Netlify function-upload error (see status below). A sending domain is not configured. Product information and business policies need approval.
 
 ## Supabase
 
@@ -21,6 +21,18 @@ On a conventional Node host, use `npm run start:hosted --workspace @saffron/web`
 Set server environment values from `apps/web/.env.example`. Use the exact HTTPS origin for `SITE_URL`. Generate long random `ORDER_TRACKING_SECRET` and `CRON_SECRET` values through the hosting provider's secrets interface. Keep the order-tracking secret stable: changing it invalidates emailed tracking links. Do not put secrets in Git or NEXT_PUBLIC variables.
 
 Leave `LAUNCH_APPROVED=false` initially. Never set `SAFFRON_DEMO_MODE` on the deployed site; production ignores it regardless. The local file adapter is not used in production. Configure HTTPS and a real domain, hosting error alerts, request logs with sensitive-field redaction, and backup/restore procedures. Confirm that the reverse proxy overwrites forwarded client-IP headers; the application limiter depends on the trusted platform's forwarded IP.
+
+## Current hosting status — November 4, 2026
+
+- Netlify Free project: `saffron-co-shop`, connected to the private `nasreenarif/saffron-co` repository on `main`. Reserved URL: `https://saffron-co-shop.netlify.app`. **Not live yet.** No paid plan or add-on was activated.
+- The existing Supabase, Resend, tracking and scheduler values are saved as production-only server environment variables. They are absent from branch/PR preview contexts and Git. `LAUNCH_APPROVED=false`, `AUTH_EMAIL_READY=false`, and the restricted Resend recipient remain in force.
+- Supabase retains the three local callbacks and now also allows the three exact hosted verification/customer-recovery/staff-recovery URLs. Its default Site URL remains `http://localhost:3100` until the hosted website works; change that default to the hosted HTTPS origin after a successful deployment.
+- GitHub [website checks passed for deployment commit 5222b72](https://github.com/nasreenarif/saffron-co/actions/runs/41870436526): 31 unit tests, 7 admin tests, 6 staff tests, database tests, production build/type checks, production auth routes and all 33 browser scenarios.
+- Netlify compilation, type checking, function packaging and secret scanning pass. Three subsequent function-upload attempts, including a clean build without cache, failed with HTTP 500: `could not upload function: invalid character '<' looking for beginning of value`. The [latest failed deployment](https://app.netlify.com/projects/saffron-co-shop/deploys/6aeb626557f1edf68ba18b25) records the failure. No public website or hosted authentication success is claimed.
+- Local output traces contain 281 files totaling approximately 3 MB, with no missing traced files. This rules out an obviously oversized local trace; it is not a measurement of Netlify's final uploaded bundle.
+- The database notification queue was empty at setup. GitHub operations variables/secrets remain unset so scheduled checks do not call an unavailable site.
+
+To resume, retry the latest commit after the Netlify upload problem is resolved, or provide Netlify support with the failed deploy link and project ID `f886a25b-7fd9-4db9-9dc9-2fb1f9353e58` (never keys or a raw environment file). No support message has been sent. After the first successful build, enable public access in Netlify, verify database health/catalog/cart and unauthorized admin/notification access, test owner sign-in with MFA, change Supabase's default Site URL, and configure/run the operations workflow. Checkout and public email readiness must remain disabled pending business inputs and a verified sender.
 
 ## Netlify Free deployment
 
@@ -62,7 +74,7 @@ Set `EXPO_PUBLIC_API_URL` to the deployed HTTPS website origin; this URL is publ
 
 ## Outstanding release dependencies
 
-- Hosting, sending domain, scheduler and monitoring must be configured and tested. Supabase is connected; the owner email is verified, its owner role is assigned, and its TOTP authenticator is verified. The owner has confirmed successful dashboard access. A Resend order-email preview was delivered to the configured test recipient. Broader inbox delivery still requires a verified sender.
+- Netlify Free hosting is configured but its server-function upload must succeed; hosted checks, a sending domain, scheduler and monitoring still need completion. Supabase is connected; the owner email is verified, its owner role is assigned, and its TOTP authenticator is verified. The owner has confirmed successful dashboard access. A Resend order-email preview was delivered to the configured test recipient. Broader inbox delivery still requires a verified sender.
 - Actual products, supplier labels, delivery process, contact details and policies remain business inputs.
 - Review the mobile toolchain's dependency advisories before distributing native builds; do not force a major Expo downgrade as an automated fix.
 - No online payment provider, automatic courier booking, live backup service or app-store release has been activated.
