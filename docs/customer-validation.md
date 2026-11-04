@@ -1,6 +1,10 @@
 # Customer-flow validation — November 3, 2026
 
-This update was made against the local country-first account implementation (`e444363`). The remote `main` branch was found to contain a divergent implementation (`36f29fd`) with customer-auth/customer-addresses endpoints, password reset and WhatsApp notifications. Both histories are preserved; do not merge the duplicate account systems or their competing `0003` migrations without reconciling them.
+This update was made against the local country-first account implementation (`e444363`). The remote `main` branch was found to contain a divergent implementation (`36f29fd`) with customer-auth/customer-addresses endpoints, password reset and WhatsApp notifications.
+
+## Selected development foundation
+
+The owner chose to continue with the current local version. Active development continues on `codex/customer-flow-fixes`, including the tested customer-flow changes in `5e5bbff`. Use this branch as the foundation for future work. The separate account system and WhatsApp features on remote `main` are not part of the chosen version; preserve that history without merging its competing account endpoints or `0003` migrations. Changing GitHub's default branch or replacing `main` was not part of this decision.
 
 ## Changes
 

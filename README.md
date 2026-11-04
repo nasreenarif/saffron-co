@@ -4,6 +4,8 @@ English skincare storefront, business dashboard and React Native mobile app for 
 
 ## Local development
 
+Continue development from `codex/customer-flow-fixes`, the owner's selected local version. See [the recorded foundation decision](docs/customer-validation.md#selected-development-foundation) before integrating the different account implementation on remote `main`.
+
 Use Node 22.19+ and npm 10+. Run `npm install`, copy `apps/web/.env.example` to `apps/web/.env.local`, and run `npm run dev`. Open http://127.0.0.1:3100. The server binds to loopback by default. Development orders are saved in the Git-ignored `apps/web/.data/preview-store.json`; use fictional customer details.
 
 Routes: storefront `/`, collection `/shop`, product pages `/products/[slug]`, checkout `/checkout`, customer tracking `/track`, help `/help`, policies `/policies`, staff login `/login`, dashboard `/admin`.
