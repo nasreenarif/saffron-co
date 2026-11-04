@@ -6,6 +6,8 @@
 [build.environment]
   NODE_VERSION = "22.19.0"
   NEXT_TELEMETRY_DISABLED = "1"
+  # Public configuration, not credentials. Keep scanning API keys and all secrets.
+  SECRETS_SCAN_OMIT_KEYS = "TRUSTED_PROXY,EMAIL_FROM,SUPABASE_URL,SITE_URL,AUTH_EMAIL_READY,LAUNCH_APPROVED"
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
