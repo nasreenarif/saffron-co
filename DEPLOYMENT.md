@@ -1,6 +1,6 @@
 # Saffron Co. deployment
 
-The code contains a local development adapter and a Supabase production adapter. No accounts, email domain or live deployment have been provisioned. Product information and business policies need approval.
+The code contains a local development adapter and a Supabase production adapter. The free Saffron Co. Supabase project in Mumbai is connected locally, with migrations 0001 through 0005 applied. A sending domain and live website deployment have not been provisioned. Product information and business policies need approval.
 
 ## Supabase
 
@@ -8,9 +8,9 @@ The code contains a local development adapter and a Supabase production adapter.
 2. Apply migrations in numerical order from `supabase/migrations`. They create RLS-protected catalog/order tables, staff roles, inventory transactions, notification jobs, audit events and rate-limit storage.
    Use migrations from `main`, which contains the selected local implementation. `0004_admin_write_guards.sql` must be applied with this admin release: it checks the editor's original stock under the database lock and rejects stale inventory updates, and validates dispatch details. Existing products must be reopened in the updated editor before saving. Do not mix migrations from the alternative account implementation preserved in Git history.
 3. Optionally run `supabase/seed.sql` for the starter catalog. Seed products are visible but unapproved. It does not overwrite existing products. Ingredient fields are intentionally empty.
-4. Customer accounts use Supabase Authentication with email confirmation. Add the deployed `/account` URL to the provider's allowed redirect URLs, and configure a verified email sender before enabling public sign-up. Customer profiles and orders are owner-scoped; public sign-up does not grant staff access.
+4. Customer accounts use Supabase Authentication with email confirmation. Add exact deployed `/account/verify`, `/account/recover?scope=customer` and `/account/recover?scope=staff` URLs to the provider's allowed redirect URLs, and configure a verified email sender before enabling public sign-up. Customer profiles and orders are owner-scoped; public sign-up does not grant staff access.
 5. Create/invite the owner's account in Supabase Authentication. Add its UUID to `public.staff` with role `owner` using the database console. Never expose the service-role key to a browser or mobile app.
-6. Test customer sign-up, email confirmation, sign-in, saved addresses, guest checkout and signed-in checkout on staging. Test staff login separately. Cookies are HttpOnly and Secure in production (customer SameSite Lax, staff SameSite Strict); sessions expire after at most one hour.
+6. Test customer sign-up, email confirmation, sign-in, saved addresses, guest checkout and signed-in checkout on staging. Test staff login and mandatory authenticator enrollment separately. Migration 0005 adds private, revocable application sessions and requires AAL2 for staff RLS policies. Customer MFA is optional, but once enabled it is enforced before private data is returned. Cookies are HttpOnly and Secure in production (customer SameSite Lax, staff SameSite Strict); sessions expire after at most one hour.
 
 ## Website hosting
 
@@ -19,6 +19,14 @@ Use a Next.js-compatible Node host. On Vercel import the private repository, use
 Set server environment values from `apps/web/.env.example`. Use the exact HTTPS origin for `SITE_URL`. Generate long random `ORDER_TRACKING_SECRET` and `CRON_SECRET` values through the hosting provider's secrets interface. Keep the order-tracking secret stable: changing it invalidates emailed tracking links. Do not put secrets in Git or NEXT_PUBLIC variables.
 
 Leave `LAUNCH_APPROVED=false` initially. Never set `SAFFRON_DEMO_MODE` on the deployed site; production ignores it regardless. The local file adapter is not used in production. Configure HTTPS and a real domain, hosting error alerts, request logs with sensitive-field redaction, and backup/restore procedures. Confirm that the reverse proxy overwrites forwarded client-IP headers; the application limiter depends on the trusted platform's forwarded IP.
+
+## Authentication emails
+
+The connected project uses Supabase's default email-link templates; template editing is locked until custom SMTP is configured. Do not promise OTP codes in the default emails. The application supports both provider links and optional OTP entry. Default email delivery is restricted to project-team addresses with a low rate limit, so it is unsuitable for public customer signup.
+
+The local site URL is `http://localhost:3100`, with three exact callback URLs listed above. Change the site URL and allowlist to HTTPS at deployment. Keep email confirmation enabled, minimum password length 10, and secure password change enabled. TOTP is available on the free plan. Do not enable extra providers or anonymous accounts without implementing and testing their flows.
+
+When a domain is available, configure custom SMTP in Supabase for authentication email. Order notification delivery is configured separately below. Test confirmation, expiration, resend throttling, password reset and actual inbox delivery with the final sender. Never use admin-generated links as evidence that an email was delivered.
 
 ## Email and retries
 
@@ -42,7 +50,7 @@ Set `EXPO_PUBLIC_API_URL` to the deployed HTTPS website origin; this URL is publ
 
 ## Outstanding release dependencies
 
-- Hosting, Supabase, sending domain, scheduler and monitoring must be configured and tested.
+- Hosting, sending domain, scheduler and monitoring must be configured and tested. Supabase is connected; the owner email is verified and its owner role is assigned. Owner authenticator enrollment must be completed on the sign-in screen. Broader inbox delivery still requires a verified sender.
 - Actual products, supplier labels, delivery process, contact details and policies remain business inputs.
 - Review the mobile toolchain's dependency advisories before distributing native builds; do not force a major Expo downgrade as an automated fix.
 - No online payment provider, automatic courier booking, live backup service or app-store release has been activated.

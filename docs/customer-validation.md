@@ -39,3 +39,14 @@ Regression coverage includes real browser signup, session persistence, sign-out 
 ## Still requires services or business input
 
 Supabase and Resend environment values are not configured locally. Real signup verification, password delivery, transactional inbox delivery and hosted database behavior cannot be certified by these local checks. Configure and test them on staging, including the email retry scheduler, before launch. No live deployment or native-device test was performed in this update. Verified product details, fulfilment and policies remain launch prerequisites described in `DEPLOYMENT.md`.
+
+
+## Supabase connection and security validation (November 3, 2026)
+
+The selected Personal Repository checkout now uses the free Saffron Co. Supabase project in Mumbai. Migrations 0001-0005 and the unapproved starter catalog are installed. Server keys are stored only in ignored local environment configuration; local JSON accounts were not uploaded. Public requests cannot read the application-session table.
+
+Implemented email verification links and OTP entry, resend and recovery forms, required staff authenticator MFA, optional customer MFA, recovery-only sessions, and durable logout revocation. The provider is configured for email confirmation, a minimum password length of 10, secure password changes and exact localhost callback URLs.
+
+Validation includes the 26 existing browser scenarios plus five security-screen scenarios, 28 commerce/local-account/admin unit tests, production route integration tests against a local provider fixture, and PGlite migration/policy tests. Two runs against the real Supabase service verified unconfirmed-login rejection, email OTP and default-link confirmation, address persistence, TOTP enrollment/verification, restricted admin access, password recovery links, password replacement and logout replay denial. Each run used a disposable account that was deleted afterward. Admin-generated links did not send emails and are not evidence of inbox delivery. The user's separate owner email was subsequently confirmed and given the owner role.
+
+Limits: default Supabase email is restricted to project-team recipients with a low sending limit. Custom SMTP and order-email delivery remain unconfigured because no sending domain is available. Hosted website tests, production checkout concurrency, physical mobile devices, backups and monitoring remain release work. No claim is made that every possible scenario or device has been tested.

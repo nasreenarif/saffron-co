@@ -4,7 +4,13 @@ import Link from "next/link";
 import { Shell } from "@/components/shell";
 import { AddressFields } from "@/components/address-fields";
 import { addressRules, money, type Customer } from "@saffron/core";
-type Profile = {
+import {
+  AccountSecurity,
+  MfaPanel,
+  type SecurityStatus,
+} from "@/components/account-security";
+import { EmailVerification } from "@/components/email-verification";
+type Profile = SecurityStatus & {
   user: { id: string; name: string; email: string } | null;
   address?: Customer | null;
   local?: boolean;
@@ -30,6 +36,7 @@ const blank: Customer = {
 };
 export default function Account() {
   const [profile, setProfile] = useState<Profile | null>(null),
+    [verificationEmail, setVerificationEmail] = useState(""),
     [mode, setMode] = useState<"signin" | "signup">("signin"),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
@@ -51,11 +58,6 @@ export default function Account() {
       });
   }
   useEffect(() => {
-    if (window.location.hash.includes("access_token")) {
-      history.replaceState(null, "", window.location.pathname + "?confirmed=1");
-    }
-    if (new URLSearchParams(window.location.search).has("confirmed"))
-      setMessage("If you have verified your email, you can sign in below.");
     void load().catch((e) => setError(e.message));
   }, []);
   return (
@@ -93,6 +95,39 @@ export default function Account() {
           >
             Try loading your account again
           </button>
+        ) : profile.recovery ? (
+          <p>
+            Finish resetting your password.{" "}
+            <Link href="/account/recover">Continue recovery</Link>
+          </p>
+        ) : profile.mfaRequired ? (
+          <MfaPanel
+            scope="customer"
+            status={profile}
+            onComplete={load}
+            onCancel={async () => {
+              const r = await fetch("/api/customer", { method: "DELETE" });
+              if (!r.ok) throw new Error("Unable to sign out.");
+              await load();
+            }}
+          />
+        ) : verificationEmail ? (
+          <>
+            <EmailVerification
+              initialEmail={verificationEmail}
+              onComplete={async () => {
+                setVerificationEmail("");
+                setMessage("Email verified.");
+                await load();
+              }}
+            />
+            <button
+              className="button outline"
+              onClick={() => setVerificationEmail("")}
+            >
+              Back to sign in
+            </button>
+          </>
         ) : profile?.user ? (
           <>
             <p>Signed in as {profile.user.email}</p>
@@ -250,6 +285,7 @@ export default function Account() {
                 </div>
               </form>
             )}
+            <AccountSecurity />
             <h2>Your orders</h2>
             <div className="account-orders">
               {profile.orders?.length ? (
@@ -311,7 +347,8 @@ export default function Account() {
                 setBusy(true);
                 setError("");
                 setMessage("");
-                const f = new FormData(e.currentTarget);
+                const form = e.currentTarget;
+                const f = new FormData(form);
                 try {
                   if (
                     mode === "signup" &&
@@ -331,6 +368,10 @@ export default function Account() {
                   const d = await r.json();
                   if (!r.ok) throw new Error(d.error);
                   if (d.message) setMessage(d.message);
+                  if (d.verificationRequired) {
+                    form.reset();
+                    setVerificationEmail(String(f.get("email")));
+                  }
                   await load();
                   if (
                     d.user &&
@@ -404,6 +445,12 @@ export default function Account() {
                     ? "Create account"
                     : "Sign in"}
               </button>
+              {!profile.local && (
+                <p>
+                  <Link href="/account/verify">Verify email</Link> ·{" "}
+                  <Link href="/account/recover">Forgot password?</Link>
+                </p>
+              )}
               <Link href="/checkout" className="text-link">
                 Continue as a guest
               </Link>

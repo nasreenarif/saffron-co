@@ -7,11 +7,25 @@ import {
   requireStaff,
   HttpError,
 } from "@/lib/security";
-import { isLocal, hasDatabase } from "@/lib/config";
-import { supabase } from "@/lib/supabase";
+import { isLocal } from "@/lib/config";
 import { localStaff } from "@/lib/local-staff";
+import {
+  getRemoteSession,
+  remoteSignIn,
+  remoteSignOut,
+  remoteStatus,
+} from "@/lib/remote-auth";
 export async function GET() {
   try {
+    if (!isLocal()) {
+      const session = await getRemoteSession("staff");
+      if (!session)
+        throw new HttpError("Please sign in to your staff account.", 401);
+      return Response.json(
+        { user: session.user.id, ...remoteStatus(session) },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     return Response.json(
       { user: await requireStaff(), local: isLocal() },
       { headers: { "Cache-Control": "no-store" } },
@@ -48,42 +62,9 @@ export async function POST(request: Request) {
         { headers: { "Cache-Control": "no-store" } },
       );
     }
-    if (!hasDatabase())
-      throw new HttpError(
-        "Staff sign-in is temporarily unavailable. Please contact the store owner.",
-        503,
-      );
-    const response = await fetch(
-      `${process.env.SUPABASE_URL}/auth/v1/token?grant_type=password`,
-      {
-        method: "POST",
-        headers: {
-          apikey: process.env.SUPABASE_ANON_KEY || "",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ email: body.email, password: body.password }),
-        signal: AbortSignal.timeout(10000),
-      },
-    );
-    if (!response.ok)
-      throw new HttpError(
-        "Unable to sign in. Check your details and try again.",
-        401,
-      );
-    const session = await response.json();
-    const staff = await supabase<{ user_id: string }[]>(
-      `/rest/v1/staff?user_id=eq.${encodeURIComponent(session.user.id)}&select=user_id`,
-    );
-    if (!staff.length) throw new HttpError("Staff access is required.", 403);
-    (await cookies()).set("saffron_session", session.access_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: Math.min(session.expires_in || 3600, 3600),
-    });
+    const session = await remoteSignIn("staff", body.email, body.password);
     return Response.json(
-      { ok: true },
+      { ok: true, ...remoteStatus(session) },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (e) {
@@ -93,11 +74,17 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   try {
     checkOrigin(request, true);
+    if (!isLocal()) {
+      await remoteSignOut("staff");
+      return Response.json(
+        { ok: true },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     const jar = await cookies();
     const token = jar.get("saffron_session")?.value;
     if (token) {
-      if (isLocal()) await localStaff.signOut(token);
-      else await supabase("/auth/v1/logout", { method: "POST" }, token);
+      await localStaff.signOut(token);
     }
     jar.delete("saffron_session");
     return Response.json(

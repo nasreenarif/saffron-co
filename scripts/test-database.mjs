@@ -7,13 +7,14 @@ process.on("uncaughtException", (error) => {
   process.exit(1);
 });
 await db.exec(
-  "create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql as 'select null::uuid';",
+  "create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.uid',true),'')::uuid$$; create function auth.jwt() returns jsonb language sql as $$select coalesce(nullif(current_setting('test.jwt',true),''),'{}')::jsonb$$;",
 );
 for (const file of [
   "0001_store_foundation.sql",
   "0002_commerce_operations.sql",
   "0003_customer_accounts.sql",
   "0004_admin_write_guards.sql",
+  "0005_verified_sessions_and_mfa.sql",
 ])
   await db.exec(
     (await readFile("supabase/migrations/" + file, "utf8")).replace(
@@ -249,6 +250,45 @@ assert.equal(
     .stock,
   2,
 );
+// Test the RLS authorization boundary, including provider-issued tokens that
+// have not been registered by the application, partial MFA and recovery sessions.
+const sid = "33333333-3333-4333-8333-333333333333";
+await db.query("select set_config('test.uid',$1,false)", [actor]);
+await db.query("select set_config('test.jwt',$1,false)", [
+  JSON.stringify({ session_id: sid, aal: "aal1" }),
+]);
+const active = async () =>
+  (await db.query("select app_session_active() as ok")).rows[0].ok;
+assert.equal(await active(), false);
+await db.query(
+  "insert into app_sessions(session_id,user_id,expires_at,mfa_required) values($1,$2,now()+interval '1 hour',true)",
+  [sid, actor],
+);
+await db.exec("set role authenticated");
+await assert.rejects(
+  () => db.query("select * from app_sessions"),
+  /permission denied/,
+);
+await db.exec("reset role");
+assert.equal(await active(), false);
+await db.query("select set_config('test.jwt',$1,false)", [
+  JSON.stringify({ session_id: sid, aal: "aal2" }),
+]);
+assert.equal(await active(), true);
+await db.query(
+  "insert into staff(user_id,role) values($1,'owner') on conflict do nothing",
+  [actor],
+);
+assert.equal((await db.query("select is_staff() as ok")).rows[0].ok, true);
+await db.exec("update app_sessions set purpose='recovery'");
+assert.equal(await active(), false);
+assert.equal((await db.query("select is_staff() as ok")).rows[0].ok, false);
+await db.exec("update app_sessions set purpose='normal', revoked_at=now()");
+assert.equal(await active(), false);
+await db.exec(
+  "update app_sessions set revoked_at=null, expires_at=now()-interval '1 second'",
+);
+assert.equal(await active(), false);
 await db.close();
 console.log(
   "PASS: production schema, atomic orders, idempotency, stock restoration, product updates, approval gate, restricted RPC grants, and exclusive notification claims.",

@@ -17,8 +17,8 @@ Set up the local owner account by running `npm run setup:admin` in your terminal
 - Product search, filtering, price sorting, product pages, persistent web and mobile bags.
 - Dashboard product creation/editing, photo URLs with packaging-art fallback, ingredient/direction/precaution fields, visibility and verification controls.
 - Editable delivery fees, free-delivery threshold, support contact and business policies.
-- Local development storage and a Supabase production adapter.
-- Separate customer sign-up/sign-in, saved delivery addresses and owner-scoped order history, alongside staff password sign-in and server-verified staff authorization.
+- Local development storage and a connected Supabase PostgreSQL/Auth adapter.
+- Separate customer sign-up/sign-in, saved delivery addresses and owner-scoped order history, alongside required authenticator-app MFA for staff, optional customer MFA, email confirmation links/codes and password recovery.
 - Country-first delivery forms with Pakistan enabled initially and structured address fields ready for additional countries.
 - Atomic PostgreSQL COD ordering with inventory locks, trusted prices, reviewed-total checks and idempotent retries.
 - Order transitions, courier/tracking details, private customer tracking links, and stock restoration on cancellation.
@@ -27,9 +27,19 @@ Set up the local owner account by running `npm run setup:admin` in your terminal
 
 The dashboard page, admin APIs and notification controls require authenticated staff in development and production. Development mode only selects local data storage; it never bypasses authentication. Unconfigured local staff login stays locked until the terminal setup command is completed. Production never uses local staff credentials or local JSON mutations.
 
+## Connected account security
+
+Set `SAFFRON_DEMO_MODE=false` to use Supabase, even during local development. Existing JSON development accounts are not uploaded. Create a new verified account for the connected database; there is no default admin password.
+
+The default Supabase confirmation email uses a link. Signup links return to `/account/verify`, verify the provider token, then ask the user to sign in. Recovery links return to `/account/recover?scope=customer` or `scope=staff` and establish only a restricted recovery session. Authenticator verification is still required for accounts with MFA. Code entry is also supported if custom SMTP templates include an OTP. Tokens are removed from the URL immediately and never placed in local storage.
+
+Admins must enroll an authenticator at first sign-in. Customer MFA is optional under Account security. An MFA-pending or recovery session cannot read protected account data or enter the dashboard. HTTP-only sessions expire after at most one hour; application session revocation prevents logout replay. Staff cannot remove their last authenticator through the application. Recovery after losing an authenticator requires an owner-verified support process; do not simply remove MFA on an unverified request.
+
+Supabase's default email service only sends to project-team email addresses and has a low rate limit. The current free project requires custom SMTP to edit templates. This setup is for limited testing until a sending domain/provider is configured. Order emails use the separate Resend integration and are not configured yet.
+
 ## Production setup
 
-Follow [DEPLOYMENT.md](DEPLOYMENT.md). Supabase, hosting, email delivery, scheduler and monitoring are not provisioned yet. Apply all numbered migrations and optionally the starter seed. Set server secrets through the provider's environment controls.
+Follow [DEPLOYMENT.md](DEPLOYMENT.md). The free Supabase project `saffron-co` (Mumbai) is provisioned and connected to this checkout through ignored server environment values. Hosting, a verified sending domain, transactional email, scheduler and monitoring remain unconfigured. Apply all numbered migrations and optionally the starter seed. Set server secrets through the provider's environment controls.
 
 Products start unapproved, with no ingredient text. The owner must enter supplier-verified information. Production ordering requires configured services, completed support/delivery/policies, the dashboard ordering switch, and `LAUNCH_APPROVED=true`.
 
@@ -47,7 +57,7 @@ The app shares the catalog, validation, price rules and checkout API. Cart conte
 - `npm run test:admin`: seven admin storage scenarios in an isolated temporary directory. Covers visibility, edits, stale inventory, validation, order transitions, cancellation and settings without changing your store data.
 - `npm run test:staff`: six isolated local staff scenarios covering setup validation, hashed credentials, forged/wrong tokens, expiry, logout replay, owner reset and concurrent sessions.
 - `npm run test:admin:production`: after `npm run build`, starts a temporary production server and loopback fake Supabase service to check real route authentication/authorization, cookie flags, origin protection, validation and logout. Does not contact hosted services.
-- `npm run test:browser`: starts its own loopback test server on port 3111 with temporary data, random staff credentials and an isolated Microsoft Edge session. Its 26 scenarios include real admin authentication, customer/staff isolation, protected mutations, logout replay, signup/sign-in from both loopback hostnames, address persistence, country rules and checkout. Customer order cleanup uses a separate authenticated staff API session. Temporary accounts/orders are removed after the run; screenshots/traces remain Git-ignored. The user's running store is not modified.
+- `npm run test:browser`: starts its own loopback test server on port 3111 with temporary data, random staff credentials and an isolated Microsoft Edge session. Its 31 account, checkout and admin scenarios include real admin authentication, customer/staff isolation, protected mutations, logout replay, signup/sign-in from both loopback hostnames, address persistence, country rules and checkout. Customer order cleanup uses a separate authenticated staff API session. Temporary accounts/orders are removed after the run; screenshots/traces remain Git-ignored. The user's running store is not modified.
 - The browser suite also contains fourteen admin scenarios with isolated response fixtures, including product/settings/order forms, failed loads/saves, revoked access, unsaved edits, email failures, sign-out and mobile layout. See [admin validation](docs/admin-validation.md) for the boundaries of these checks.
 - `node scripts/test-database.mjs`: migrations and seed in an isolated PGlite PostgreSQL engine; order totals, duplicate retries, stock rollback/restoration, product writes, approval checks, restricted RPC grants and notification claims.
 - `node scripts/test-preview.mjs` and `node scripts/test-customers.mjs`: optional running local API integration checks. Require `TEST_STAFF_COOKIE` for authorized order inspection/cleanup; set `TEST_BASE_URL` for the intended local instance. Prefer the isolated browser suite for routine validation.
@@ -55,7 +65,7 @@ The app shares the catalog, validation, price rules and checkout API. Cart conte
 - Set `TEST_BASE_URL` and `TEST_PRODUCTION=true` to test a production-mode server's authentication and closed-launch behavior.
 - `npm run typecheck`, `npm run build`, and `npm run export:android --workspace @saffron/mobile`.
 
-Verified locally: web build, TypeScript, commerce/database/API/security tests, browser product editing and checkout, Android bundle compilation. Hosted Supabase authentication/email delivery, multi-connection PostgreSQL concurrency and physical mobile devices still need staging tests.
+Verified locally: web build, TypeScript, commerce/database/API/security tests, browser product editing and checkout, Android bundle compilation. Live Supabase verification, saved addresses, staff MFA, password recovery and revoked sessions were also tested using a disposable account. Actual inbox delivery, hosted concurrent checkout, deployed-host behavior and physical mobile devices still need testing.
 
 The website was updated to Next.js 16.4.5 on November 3, 2026. `npm audit --omit=dev --workspace @saffron/web` reports zero vulnerabilities. The mobile toolchain needs a separate current dependency review before native distribution; do not force major Expo/React Native downgrades as an automated fix.
 
@@ -69,3 +79,5 @@ The website was updated to Next.js 16.4.5 on November 3, 2026. `npm audit --omit
 - `docs/ci.yml`: GitHub Actions workflow template; enable with appropriate repository workflow permissions
 
 Customer data, credentials, build artifacts and local orders are excluded from Git.
+
+For an explicit live authentication check, set `SAFFRON_LIVE_TEST=true` and run `node scripts/test-live-supabase.mjs`. It targets the configured Saffron Co. project, creates a disposable user, generates links without sending mail, verifies real database/auth/MFA behavior and removes that specific user in `finally`. Never run against another project without reviewing the guard. `node scripts/connect-supabase.mjs` opens a one-use loopback setup form for this project; it validates keys before writing ignored `.env.local`, and is not part of the deployed app.

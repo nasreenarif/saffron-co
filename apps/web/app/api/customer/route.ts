@@ -14,8 +14,20 @@ import {
   HttpError,
 } from "@/lib/security";
 import { isLocal } from "@/lib/config";
+import { getRemoteSession, remoteStatus } from "@/lib/remote-auth";
 export async function GET() {
   try {
+    if (!isLocal()) {
+      const session = await getRemoteSession("customer");
+      if (
+        session &&
+        (session.mfaRequired || session.record.purpose === "recovery")
+      )
+        return Response.json(
+          { user: null, ...remoteStatus(session) },
+          { headers: { "Cache-Control": "no-store" } },
+        );
+    }
     const user = await customerUser();
     return Response.json(
       user
@@ -36,7 +48,12 @@ export async function POST(request: Request) {
   try {
     checkOrigin(request, true);
     await rateLimit(request, "customer-login", 10);
-    return Response.json(await customerSignIn(await readJson(request, 3000)));
+    const input = await readJson(request, 3000);
+    if (!input || typeof input !== "object" || Array.isArray(input))
+      throw new HttpError("Enter valid account details.", 400);
+    return Response.json(await customerSignIn(input), {
+      headers: { "Cache-Control": "no-store" },
+    });
   } catch (e) {
     return errorResponse(e);
   }

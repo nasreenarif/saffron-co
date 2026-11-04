@@ -10,9 +10,17 @@ import {
   createHash,
 } from "node:crypto";
 import { promisify } from "node:util";
-import { isLocal, hasDatabase, siteOrigin } from "./config";
+import { isLocal } from "./config";
 import { HttpError } from "./security";
 import { supabase } from "./supabase";
+import {
+  getRemoteSession,
+  requireRemoteAccess,
+  remoteSignIn,
+  remoteSignUp,
+  remoteSignOut,
+  remoteStatus,
+} from "./remote-auth";
 import { validateCustomer, type Customer } from "@saffron/core";
 const scrypt = promisify(scryptCallback);
 type User = { id: string; email: string; name: string };
@@ -73,23 +81,14 @@ export async function customerUser(): Promise<User | null> {
     const user = d.users.find((u) => u.id === session?.userId);
     return user ? publicUser(user) : null;
   }
-  if (!hasDatabase()) return null;
-  try {
-    const user = await supabase<{
-      id: string;
-      email: string;
-      email_confirmed_at?: string;
-      user_metadata?: { name?: string };
-    }>("/auth/v1/user", {}, token);
-    if (!user.email_confirmed_at) return null;
-    return {
-      id: user.id,
-      email: user.email,
-      name: user.user_metadata?.name || "",
-    };
-  } catch {
-    return null;
-  }
+  const session = await getRemoteSession("customer");
+  if (!session) return null;
+  const { user } = requireRemoteAccess(session);
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.user_metadata?.name || "",
+  };
 }
 export async function customerSignIn(input: {
   action: string;
@@ -114,7 +113,7 @@ export async function customerSignIn(input: {
   const signup = input.action === "signup";
   if (!signup && input.action !== "signin")
     throw new HttpError("Invalid account action.", 400);
-  const name = (input.name || "").trim();
+  const name = typeof input.name === "string" ? input.name.trim() : "";
   if (signup && (name.length < 2 || name.length > 80))
     throw new HttpError("Enter your full name.", 400);
   if (isLocal()) {
@@ -152,66 +151,28 @@ export async function customerSignIn(input: {
     await sessionCookie(token);
     return { user, local: true };
   }
-  if (!hasDatabase())
-    throw new HttpError(
-      "Customer accounts will be available when the store launches.",
-      503,
-    );
-  const endpoint = signup
-    ? `signup?redirect_to=${encodeURIComponent(siteOrigin() + "/account?confirmed=1")}`
-    : "token?grant_type=password";
-  const r = await fetch(`${process.env.SUPABASE_URL}/auth/v1/${endpoint}`, {
-    method: "POST",
-    headers: {
-      apikey: process.env.SUPABASE_ANON_KEY!,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      email,
-      password,
-      ...(signup ? { data: { name } } : {}),
-    }),
-    signal: AbortSignal.timeout(12000),
-  });
-  if (!r.ok)
-    throw new HttpError(
-      signup
-        ? "Unable to create an account. Try signing in or try again later."
-        : "Email or password is incorrect, or your email is not verified.",
-      400,
-    );
-  const data = await r.json();
-  if (signup && !data.access_token)
-    return {
-      message: "Check your email to verify your account, then sign in.",
-    };
-  if (!data.user?.email_confirmed_at)
-    throw new HttpError("Please verify your email before signing in.", 401);
-  await sessionCookie(
-    data.access_token,
-    Math.min(data.expires_in || 3600, 3600),
-  );
+  if (signup) return remoteSignUp(input);
+  const session = await remoteSignIn("customer", email, password);
   return {
-    user: publicUser({
-      id: data.user.id,
-      email: data.user.email,
-      name: data.user.user_metadata?.name || "",
-    }),
+    ...remoteStatus(session),
+    user: session.mfaRequired
+      ? null
+      : publicUser({
+          id: session.user.id,
+          email: session.user.email,
+          name: session.user.user_metadata?.name || "",
+        }),
   };
 }
 export async function customerSignOut() {
+  if (!isLocal()) return remoteSignOut("customer");
   const jar = await cookies();
   const token = jar.get("saffron_customer")?.value;
   jar.delete("saffron_customer");
   if (!token) return;
-  if (isLocal())
-    await transaction((d) => {
-      d.sessions = d.sessions.filter((s) => s.hash !== digest(token));
-    });
-  else
-    await supabase("/auth/v1/logout", { method: "POST" }, token).catch(
-      () => {},
-    );
+  await transaction((d) => {
+    d.sessions = d.sessions.filter((s) => s.hash !== digest(token));
+  });
 }
 export async function customerProfile(user: User) {
   if (isLocal()) {

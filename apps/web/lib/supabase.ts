@@ -12,8 +12,10 @@ export async function supabase<T>(
     cache: "no-store",
     signal: AbortSignal.timeout(12000),
     headers: {
-      apikey: key,
-      Authorization: `Bearer ${token || key}`,
+      apikey: token ? process.env.SUPABASE_ANON_KEY! : key,
+      ...(token || !key.startsWith("sb_secret_")
+        ? { Authorization: `Bearer ${token || key}` }
+        : {}),
       "Content-Type": "application/json",
       ...options.headers,
     },

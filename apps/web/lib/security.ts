@@ -2,17 +2,12 @@ import "server-only";
 import { cookies } from "next/headers";
 import { createHash } from "node:crypto";
 import { isLocal, siteOrigin, hasDatabase } from "./config";
-import { rpc, supabase } from "./supabase";
+import { rpc } from "./supabase";
 import { allowedRequestOrigin } from "./request-origin";
 import { localStaff, StaffAuthError } from "./local-staff";
-export class HttpError extends Error {
-  constructor(
-    message: string,
-    public status: number,
-  ) {
-    super(message);
-  }
-}
+import { HttpError } from "./http-error";
+export { HttpError } from "./http-error";
+import { getRemoteSession, requireRemoteAccess } from "./remote-auth";
 export async function requireStaff() {
   const token = (await cookies()).get("saffron_session")?.value;
   if (!token) throw new HttpError("Please sign in to your staff account.", 401);
@@ -25,24 +20,14 @@ export async function requireStaff() {
       );
     return id;
   }
-  let user: { id: string };
-  try {
-    user = await supabase("/auth/v1/user", {}, token);
-  } catch {
-    throw new HttpError("Your session has expired. Please sign in again.", 401);
-  }
-  const staff = await supabase<{ user_id: string }[]>(
-    `/rest/v1/staff?user_id=eq.${encodeURIComponent(user.id)}&select=user_id`,
-  );
-  if (!staff.length) throw new HttpError("Staff access is required.", 403);
-  return user.id;
+  return requireRemoteAccess(await getRemoteSession("staff")).user.id;
 }
 export function checkOrigin(request: Request, required = false) {
   const origin = request.headers.get("origin");
   if (
     !allowedRequestOrigin(origin, siteOrigin(), {
       required,
-      localDevelopment: isLocal(),
+      localDevelopment: process.env.NODE_ENV !== "production",
     })
   )
     throw new HttpError("This request origin is not allowed.", 403);

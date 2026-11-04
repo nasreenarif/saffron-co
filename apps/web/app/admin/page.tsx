@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Dashboard } from "@/components/dashboard";
 import { requireStaff, HttpError } from "@/lib/security";
 import { redirect } from "next/navigation";
@@ -11,5 +12,12 @@ export default async function Admin() {
       redirect("/login");
     throw error;
   }
-  return <Dashboard />;
+  return (
+    <>
+      <nav className="container">
+        <Link href="/admin/security">Account security</Link>
+      </nav>
+      <Dashboard />
+    </>
+  );
 }
