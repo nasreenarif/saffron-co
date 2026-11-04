@@ -10,7 +10,7 @@
 
 ## Activate after website hosting
 
-Set the real HTTPS SITE_URL, server-only Supabase/Resend/cron/tracking secrets and verified sender. Keep ORDER_TRACKING_SECRET stable so existing private order links remain valid. Keep LAUNCH_APPROVED=false until launch checks pass. Confirm the hosting plan permits commercial use. On a conventional Node host, set PORT and use the start:hosted workspace script; on a serverless host, use its Next.js adapter and allow up to 180 seconds for notification routes.
+Set the real HTTPS SITE_URL, server-only Supabase/Resend/cron/tracking secrets and verified sender. Keep ORDER_TRACKING_SECRET stable so existing private order links remain valid. Keep LAUNCH_APPROVED=false until launch checks pass. Confirm the hosting plan permits commercial use. On a conventional Node host, set PORT and use the start:hosted workspace script; on a serverless host, use its Next.js adapter and allow 60 seconds for notification routes (the worker stops after 45 seconds).
 
 In GitHub repository settings, add variable SAFFRON_SITE_URL (the exact HTTPS origin) and secret SAFFRON_CRON_SECRET (the same value as the site's CRON_SECRET). The operations workflow runs at minutes 17 and 47 and can be run manually. It remains inactive without the URL. It fails if the site/database is unavailable, the email batch fails, an acknowledgement is deferred, or an exhausted job needs review. Configure GitHub Actions failure notifications for the owner. Schedules can be delayed; this is retry/health coverage, not an uptime SLA. Never put the key in the URL or workflow source. Redirects are rejected rather than forwarding credentials.
 

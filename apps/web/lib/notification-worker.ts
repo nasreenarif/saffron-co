@@ -25,6 +25,7 @@ type Options = {
   ) => Promise<boolean>;
   deliver?: typeof deliverOrderEmail;
   now?: () => number;
+  signal?: AbortSignal;
 };
 export async function processNotificationJobs(
   options: Options,
@@ -32,9 +33,14 @@ export async function processNotificationJobs(
   const result = { sent: 0, failed: 0, deferred: 0 };
   const now = options.now || Date.now;
   for (const job of options.jobs) {
+    if (options.signal?.aborted) {
+      result.deferred++;
+      continue;
+    }
     let providerId: string | undefined;
     try {
       const order = await options.loadOrder(job.order_id);
+      options.signal?.throwIfAborted();
       const token = createHmac("sha256", options.trackingSecret)
         .update(order.idempotency_key)
         .digest("hex");
@@ -47,9 +53,17 @@ export async function processNotificationJobs(
           trackingUrl:
             options.origin + "/track#" + order.reference + ":" + token,
         },
+        undefined,
+        options.signal,
       );
       if (!providerId) throw new Error("Missing provider acknowledgement.");
     } catch {
+      if (options.signal?.aborted) {
+        // Keep the durable lease: delivery might have reached the provider.
+        // A later invocation retries with the same idempotency key.
+        result.deferred++;
+        continue;
+      }
       result.failed++;
       await options
         .complete(job, {

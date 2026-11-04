@@ -1,4 +1,5 @@
 import "server-only";
+import { clientIp } from "./client-ip";
 import { cookies } from "next/headers";
 import { createHash } from "node:crypto";
 import { isLocal, siteOrigin, hasDatabase } from "./config";
@@ -55,10 +56,7 @@ export async function readJson(request: Request, max = 24000) {
 }
 const limits = new Map<string, { count: number; until: number }>();
 export async function rateLimit(request: Request, scope: string, max = 20) {
-  const ip =
-    request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown";
+  const ip = clientIp(request.headers);
   const key = createHash("sha256").update(`${scope}:${ip}`).digest("hex");
   if (!isLocal() && hasDatabase()) {
     if (

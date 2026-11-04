@@ -101,6 +101,7 @@ export async function deliverOrderEmail(
     preview?: boolean;
   },
   transport: typeof fetch = fetch,
+  signal?: AbortSignal,
 ) {
   assertEmailRecipient(config, job.order.delivery.email);
   const message = orderEmail(job.order, job.event, job.trackingUrl);
@@ -118,7 +119,9 @@ export async function deliverOrderEmail(
   }
   const response = await transport("https://api.resend.com/emails", {
     method: "POST",
-    signal: AbortSignal.timeout(12000),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(12000)])
+      : AbortSignal.timeout(12000),
     headers: {
       Authorization: `Bearer ${config.apiKey}`,
       "Content-Type": "application/json",

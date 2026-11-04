@@ -209,3 +209,51 @@ test("operations report exhausted queue jobs even when no message was claimed", 
     /attention/,
   );
 });
+
+test("host deadline defers unfinished email jobs without overwriting delivery state", async () => {
+  const controller = new AbortController();
+  const jobs = [job, { ...job, id: "job-two" }, { ...job, id: "job-three" }];
+  let loaded = 0,
+    delivered = 0,
+    completed = 0;
+  const result = await processNotificationJobs({
+    ...options,
+    jobs,
+    signal: controller.signal,
+    loadOrder: async () => {
+      loaded++;
+      return { idempotency_key: "key", reference: "SC-TEST" };
+    },
+    deliver: async (_config, _job, _transport, signal) => {
+      delivered++;
+      assert.equal(signal, controller.signal);
+      controller.abort();
+      signal.throwIfAborted();
+    },
+    complete: async () => {
+      completed++;
+      return true;
+    },
+  });
+  assert.deepEqual(result, { sent: 0, failed: 0, deferred: 3 });
+  assert.equal(loaded, 1);
+  assert.equal(delivered, 1);
+  assert.equal(completed, 0);
+});
+
+test("an expired email invocation never loads orders or sends mail", async () => {
+  const result = await processNotificationJobs({
+    ...options,
+    signal: AbortSignal.abort(),
+    loadOrder: async () => {
+      assert.fail("must not load");
+    },
+    deliver: async () => {
+      assert.fail("must not send");
+    },
+    complete: async () => {
+      assert.fail("must not modify");
+    },
+  });
+  assert.deepEqual(result, { sent: 0, failed: 0, deferred: 1 });
+});

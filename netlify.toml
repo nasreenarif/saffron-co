@@ -1,0 +1,11 @@
+# Install workspaces at the repository root; deploy only the Next.js website.
+[build]
+  command = "npm run build --workspace @saffron/web"
+  publish = "apps/web/.next"
+
+[build.environment]
+  NODE_VERSION = "22.19.0"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

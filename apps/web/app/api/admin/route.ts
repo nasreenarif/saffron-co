@@ -1,5 +1,5 @@
 import { launchReadiness } from "@/lib/launch-readiness";
-export const maxDuration = 180;
+export const maxDuration = 60;
 import {
   dashboard,
   updateProduct,
@@ -39,6 +39,7 @@ export async function GET() {
   }
 }
 export async function PATCH(request: Request) {
+  const notificationDeadline = Date.now() + 45000;
   try {
     checkOrigin(request, true);
     const actor = await requireStaff();
@@ -51,7 +52,7 @@ export async function PATCH(request: Request) {
     else if (input.type === "order") {
       result = await updateOrder(input, actor);
       after(async () => {
-        await sendNotifications().catch(() =>
+        await sendNotifications(notificationDeadline).catch(() =>
           console.error("Notification delivery deferred."),
         );
       });

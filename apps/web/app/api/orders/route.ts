@@ -1,4 +1,4 @@
-export const maxDuration = 180;
+export const maxDuration = 60;
 import { createOrder } from "@/lib/store";
 import { customerUser } from "@/lib/customer-accounts";
 import { after } from "next/server";
@@ -10,6 +10,7 @@ import {
   rateLimit,
 } from "@/lib/security";
 export async function POST(request: Request) {
+  const notificationDeadline = Date.now() + 45000;
   try {
     checkOrigin(request);
     await rateLimit(request, "checkout", 20);
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
         : input.customer,
     });
     after(async () => {
-      await sendNotifications().catch(() =>
+      await sendNotifications(notificationDeadline).catch(() =>
         console.error("Notification delivery deferred."),
       );
     });

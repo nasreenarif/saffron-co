@@ -22,6 +22,16 @@ Set server environment values from `apps/web/.env.example`. Use the exact HTTPS 
 
 Leave `LAUNCH_APPROVED=false` initially. Never set `SAFFRON_DEMO_MODE` on the deployed site; production ignores it regardless. The local file adapter is not used in production. Configure HTTPS and a real domain, hosting error alerts, request logs with sensitive-field redaction, and backup/restore procedures. Confirm that the reverse proxy overwrites forwarded client-IP headers; the application limiter depends on the trusted platform's forwarded IP.
 
+## Netlify Free deployment
+
+The repository includes `netlify.toml` for the existing Next.js website. Import `nasreenarif/saffron-co`, select `apps/web` (not the Expo mobile workspace), leave the base directory at the repository root, and use `npm run build --workspace @saffron/web` with publish directory `apps/web/.next`. The standard Next.js adapter is enabled; do not export the website as static HTML. Use Node 22.19.0 and retain the Free plan without paid add-ons.
+
+Set the production site's exact HTTPS `SITE_URL`, `TRUSTED_PROXY=netlify`, and the existing server-only Supabase, Resend, tracking and scheduler environment values in Netlify. Keep `LAUNCH_APPROVED=false`, `AUTH_EMAIL_READY=false` and the Resend test-recipient restriction. Never upload the raw checkout, `.env.local`, backups, or secret keys as public assets. Scope production credentials to production deployments; untrusted preview builds must not receive them.
+
+Netlify's synchronous functions have a 60-second limit. Notification calls share a 45-second deadline from the order/admin request start, and abort slow database/provider work before the host terminates the invocation. Unfinished jobs retain their recoverable database leases and provider idempotency keys. The scheduler and manual processing can retry them; a host timeout cannot roll back a saved order. Rate limits use Netlify's connection-IP header and ignore visitor-supplied forwarding headers from unrelated providers.
+
+Before sharing the URL: add the exact deployed confirmation/recovery callbacks in Supabase, retaining local callbacks; verify health, account cookies, protected admin endpoints, catalog/cart and closed checkout. Configure the existing GitHub operations workflow with the site URL and private scheduler secret after the deployment passes. The free subdomain does not verify a sending domain for Resend. No card or paid plan is needed, but sites can pause when free credits are exhausted.
+
 ## Authentication emails
 
 The connected project uses Supabase's default email-link templates; template editing is locked until custom SMTP is configured. Do not promise OTP codes in the default emails. The application supports both provider links and optional OTP entry. Default email delivery is restricted to project-team addresses with a low rate limit, so it is unsuitable for public customer signup.
@@ -61,7 +71,7 @@ Set `EXPO_PUBLIC_API_URL` to the deployed HTTPS website origin; this URL is publ
 
 Run `npm run setup:email` and open the private loopback URL printed by the script. Use a Resend Free account and a Sending access API key. Enter the exact Resend account email in the local form, not in chat. The form sends one explicitly marked fictional order preview using the real email template and Resend API, then writes the key to ignored `apps/web/.env.local` only after Resend accepts the message. It retains the first ignored `.env.local.pre-resend` backup. The form is single-use and expires after 30 minutes. No real order, payment or stock change is created.
 
-Configuration uses `EMAIL_FROM=Saffron Co. <onboarding@resend.dev>` and `EMAIL_TEST_RECIPIENT=<Resend account email>`. The adapter blocks other order recipients before calling Resend; it never redirects private customer messages to the test mailbox. Invalid configuration is rejected before claiming queue jobs. A queued job for a different recipient will fail without sending, so do not run a real customer queue in test mode. The local JSON development adapter still sends no mail.
+Configuration uses `EMAIL_FROM=Saffron Co. <onboarding@resend.dev>` and `EMAIL_TEST_RECIPIENT=<Resend account email>`. The adapter blocks other order recipients before calling Resend; it never redirects private customer messages to the test mailbox. Invalid configuration is rejected before claiming queue jobs. Jobs for other recipients remain unclaimed; do not run a real customer queue in test mode. The local JSON development adapter still sends no mail.
 
 The test sender and any configured test-recipient restriction prevent public checkout even if `LAUNCH_APPROVED` is accidentally enabled. Keep launch approval false. Provider acceptance is not proof of inbox delivery: check Resend's delivery event and the recipient's inbox/spam folder. The local receipt in ignored `artifacts/resend-test.json` contains the provider ID, recipient and acceptance time, never the API key. Order links point to the configured local site until deployment.
 

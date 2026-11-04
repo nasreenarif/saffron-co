@@ -53,7 +53,7 @@ The app shares the catalog, validation, price rules and checkout API. Cart conte
 
 ## Validation
 
-- `npm test`: 28 commerce/validation, backup, operations, transactional email and request-origin checks, including admin input validation, escaped HTML, order totals, private tracking, provider retry idempotency and development-only loopback aliases. The email tests use a fake transport and do not send mail.
+- `npm test`: 31 commerce/validation, backup, operations, transactional email and request-origin checks, including admin input validation, escaped HTML, order totals, private tracking, provider retry idempotency and development-only loopback aliases. The email tests use a fake transport and do not send mail.
 - `npm run test:admin`: seven admin storage scenarios in an isolated temporary directory. Covers visibility, edits, stale inventory, validation, order transitions, cancellation and settings without changing your store data.
 - `npm run test:staff`: six isolated local staff scenarios covering setup validation, hashed credentials, forged/wrong tokens, expiry, logout replay, owner reset and concurrent sessions.
 - `npm run test:admin:production`: after `npm run build`, starts a temporary production server and loopback fake Supabase service to check real route authentication/authorization, cookie flags, origin protection, validation and logout. Does not contact hosted services.

@@ -95,3 +95,23 @@ test("originless native clients remain allowed only on routes that do not requir
     false,
   );
 });
+
+test("Netlify rate limits use the trusted connection address, ignoring spoofed forwarding headers", async () => {
+  const { clientIp } = await import("../apps/web/lib/client-ip.ts");
+  const headers = new Headers({
+    "x-nf-client-connection-ip": "203.0.113.7",
+    "x-vercel-forwarded-for": "198.51.100.2",
+    "x-forwarded-for": "198.51.100.3",
+  });
+  assert.equal(clientIp(headers, { TRUSTED_PROXY: "netlify" }), "203.0.113.7");
+  assert.equal(clientIp(headers, { NETLIFY: "true" }), "203.0.113.7");
+  for (const invalid of ["not-an-ip", "203.0.113.7, 198.51.100.3", "1234"]) {
+    headers.set("x-nf-client-connection-ip", invalid);
+    assert.equal(clientIp(headers, { TRUSTED_PROXY: "netlify" }), "unknown");
+  }
+  headers.delete("x-nf-client-connection-ip");
+  assert.equal(clientIp(headers, { TRUSTED_PROXY: "netlify" }), "unknown");
+  headers.set("x-nf-client-connection-ip", "2001:db8::7");
+  assert.equal(clientIp(headers, { TRUSTED_PROXY: "netlify" }), "2001:db8::7");
+  assert.equal(clientIp(headers, {}), "198.51.100.2");
+});

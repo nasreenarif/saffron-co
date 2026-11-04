@@ -6,12 +6,13 @@ import {
   HttpError,
 } from "@/lib/security";
 import { validCronAuthorization } from "@/lib/cron-auth";
-export const maxDuration = 180;
+export const maxDuration = 60;
 export async function POST(request: Request) {
+  const notificationDeadline = Date.now() + 45000;
   try {
     checkOrigin(request, true);
     await requireStaff();
-    return Response.json(await sendNotifications());
+    return Response.json(await sendNotifications(notificationDeadline));
   } catch (e) {
     return errorResponse(e);
   }

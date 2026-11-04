@@ -10,7 +10,9 @@ export async function supabase<T>(
   const response = await fetch(`${url.replace(/\/$/, "")}${path}`, {
     ...options,
     cache: "no-store",
-    signal: AbortSignal.timeout(12000),
+    signal: options.signal
+      ? AbortSignal.any([options.signal, AbortSignal.timeout(12000)])
+      : AbortSignal.timeout(12000),
     headers: {
       apikey: token ? process.env.SUPABASE_ANON_KEY! : key,
       ...(token || !key.startsWith("sb_secret_")
