@@ -8,4 +8,6 @@ dist/
 *.tsbuildinfo
 *.log
 artifacts/
+test-results/
+playwright-report/
 .DS_Store

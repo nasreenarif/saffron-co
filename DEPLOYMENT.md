@@ -9,7 +9,7 @@ The code contains a local development adapter and a Supabase production adapter.
 3. Optionally run `supabase/seed.sql` for the starter catalog. Seed products are visible but unapproved. It does not overwrite existing products. Ingredient fields are intentionally empty.
 4. Customer accounts use Supabase Authentication with email confirmation. Add the deployed `/account` URL to the provider's allowed redirect URLs, and configure a verified email sender before enabling public sign-up. Customer profiles and orders are owner-scoped; public sign-up does not grant staff access.
 5. Create/invite the owner's account in Supabase Authentication. Add its UUID to `public.staff` with role `owner` using the database console. Never expose the service-role key to a browser or mobile app.
-6. Test customer sign-up, email confirmation, sign-in, saved addresses, guest checkout and signed-in checkout on staging. Test staff login separately. Cookies are HttpOnly, SameSite Strict and Secure in production; sessions expire after at most one hour.
+6. Test customer sign-up, email confirmation, sign-in, saved addresses, guest checkout and signed-in checkout on staging. Test staff login separately. Cookies are HttpOnly and Secure in production (customer SameSite Lax, staff SameSite Strict); sessions expire after at most one hour.
 
 ## Website hosting
 
@@ -20,6 +20,8 @@ Set server environment values from `apps/web/.env.example`. Use the exact HTTPS 
 Leave `LAUNCH_APPROVED=false` initially. Never set `SAFFRON_DEMO_MODE` on the deployed site; production ignores it regardless. The local file adapter is not used in production. Configure HTTPS and a real domain, hosting error alerts, request logs with sensitive-field redaction, and backup/restore procedures. Confirm that the reverse proxy overwrites forwarded client-IP headers; the application limiter depends on the trusted platform's forwarded IP.
 
 ## Email and retries
+
+Confirmation messages include the purchased items, quantities, delivery address, delivery fee, total, cash-on-delivery instructions and a private tracking link in HTML and plain text. The local development adapter never sends mail. `npm test` verifies email content and provider requests with a fake transport; real inbox delivery still requires the setup below and a staging test.
 
 Create an email delivery account (Resend adapter included) and verify the sending domain. Set `RESEND_API_KEY` and `EMAIL_FROM`. Order changes enqueue durable notification jobs in the same database transaction. Next.js post-response work attempts delivery without making a saved order depend on email success. A provider idempotency key is attached to each job. The dashboard can process pending jobs.
 

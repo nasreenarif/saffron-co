@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Shell } from "@/components/shell";
 import { AddressFields } from "@/components/address-fields";
-import { money, type Customer } from "@saffron/core";
+import { addressRules, money, type Customer } from "@saffron/core";
 type Profile = {
   user: { id: string; name: string; email: string } | null;
-  address?: Customer;
+  address?: Customer | null;
   local?: boolean;
   orders?: {
     reference: string;
@@ -34,12 +34,14 @@ export default function Account() {
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
+    [editingAddress, setEditingAddress] = useState(false),
     [address, setAddress] = useState(blank);
   async function load() {
     const r = await fetch("/api/customer", { cache: "no-store" });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error);
     setProfile(data);
+    setEditingAddress(!data.address);
     if (data.user)
       setAddress({
         ...blank,
@@ -81,6 +83,16 @@ export default function Account() {
         {message && <p role="status">{message}</p>}
         {!profile && !error ? (
           <p>Loading your account…</p>
+        ) : !profile ? (
+          <button
+            className="button outline"
+            onClick={() => {
+              setError("");
+              void load().catch((e) => setError(e.message));
+            }}
+          >
+            Try loading your account again
+          </button>
         ) : profile?.user ? (
           <>
             <p>Signed in as {profile.user.email}</p>
@@ -90,70 +102,154 @@ export default function Account() {
               </Link>
               <button
                 className="button outline"
+                disabled={busy}
                 onClick={async () => {
-                  await fetch("/api/customer", { method: "DELETE" });
-                  setMessage("Signed out.");
-                  await load();
+                  setBusy(true);
+                  setError("");
+                  setMessage("");
+                  try {
+                    const r = await fetch("/api/customer", {
+                      method: "DELETE",
+                    });
+                    if (!r.ok)
+                      throw new Error("Unable to sign out. Please try again.");
+                    setProfile({ user: null, local: profile.local });
+                    setAddress(blank);
+                    setEditingAddress(false);
+                    setMessage("Signed out.");
+                  } catch (e) {
+                    setError((e as Error).message);
+                  } finally {
+                    setBusy(false);
+                  }
                 }}
               >
                 Sign out
               </button>
             </div>
             <h2>Saved delivery address</h2>
-            <form
-              className="checkout-form"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setBusy(true);
-                setError("");
-                try {
-                  const r = await fetch("/api/customer", {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(address),
-                  });
-                  const d = await r.json();
-                  if (!r.ok) throw new Error(d.error);
-                  setAddress({
-                    ...blank,
-                    ...d.address,
-                    email: profile?.user?.email || address.email,
-                  });
-                  setMessage("Address saved.");
-                  await load();
-                } catch (e) {
-                  setError((e as Error).message);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              <AddressFields value={address} onChange={setAddress} />
-              <label>
-                Full name
-                <input
-                  required
-                  value={address.name}
-                  onChange={(e) =>
-                    setAddress({ ...address, name: e.target.value })
+            {profile.address && !editingAddress ? (
+              <section
+                className="saved-address"
+                aria-label="Saved delivery address"
+              >
+                <p className="eyebrow">READY FOR YOUR NEXT ORDER</p>
+                <address>
+                  <strong>{profile.address.name}</strong>
+                  <span>{profile.address.address}</span>
+                  {profile.address.addressLine2 && (
+                    <span>{profile.address.addressLine2}</span>
+                  )}
+                  <span>
+                    {[
+                      profile.address.city,
+                      profile.address.region,
+                      profile.address.postalCode,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </span>
+                  <span>
+                    {addressRules(profile.address.country)?.name ||
+                      profile.address.country}
+                  </span>
+                  <span>{profile.address.phone}</span>
+                </address>
+                <button
+                  className="button outline"
+                  onClick={() => {
+                    setAddress({
+                      ...blank,
+                      ...profile.address,
+                      email: profile.user!.email,
+                    });
+                    setMessage("");
+                    setError("");
+                    setEditingAddress(true);
+                  }}
+                >
+                  Edit address
+                </button>
+              </section>
+            ) : (
+              <form
+                className="checkout-form"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setBusy(true);
+                  setError("");
+                  setMessage("");
+                  try {
+                    const r = await fetch("/api/customer", {
+                      method: "PUT",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(address),
+                    });
+                    const d = await r.json();
+                    if (!r.ok) throw new Error(d.error);
+                    setAddress({
+                      ...blank,
+                      ...d.address,
+                      email: profile?.user?.email || address.email,
+                    });
+                    setProfile((current) =>
+                      current ? { ...current, address: d.address } : current,
+                    );
+                    setEditingAddress(false);
+                    setMessage("Address saved.");
+                  } catch (e) {
+                    setError((e as Error).message);
+                  } finally {
+                    setBusy(false);
                   }
-                />
-              </label>
-              <label>
-                Phone number
-                <input
-                  type="tel"
-                  required
-                  value={address.phone}
-                  onChange={(e) =>
-                    setAddress({ ...address, phone: e.target.value })
-                  }
-                />
-              </label>
-              <button disabled={busy} className="button primary">
-                Save address
-              </button>
-            </form>
+                }}
+              >
+                <AddressFields value={address} onChange={setAddress} />
+                <label>
+                  Full name
+                  <input
+                    required
+                    autoComplete="name"
+                    maxLength={80}
+                    value={address.name}
+                    onChange={(e) =>
+                      setAddress({ ...address, name: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Phone number
+                  <input
+                    type="tel"
+                    required
+                    autoComplete="tel"
+                    maxLength={20}
+                    value={address.phone}
+                    onChange={(e) =>
+                      setAddress({ ...address, phone: e.target.value })
+                    }
+                  />
+                </label>
+                <div className="editor-actions">
+                  <button disabled={busy} className="button primary">
+                    {busy ? "Saving address…" : "Save address"}
+                  </button>
+                  {profile.address && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="button outline"
+                      onClick={() => {
+                        setEditingAddress(false);
+                        setError("");
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
             <h2>Your orders</h2>
             <div className="account-orders">
               {profile.orders?.length ? (
@@ -190,6 +286,7 @@ export default function Account() {
                 onClick={() => {
                   setMode("signin");
                   setError("");
+                  setMessage("");
                 }}
               >
                 Sign in
@@ -201,6 +298,7 @@ export default function Account() {
                 onClick={() => {
                   setMode("signup");
                   setError("");
+                  setMessage("");
                 }}
               >
                 Create account

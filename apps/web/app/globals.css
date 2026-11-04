@@ -767,7 +767,7 @@ footer {
   margin-top: 15px;
   line-height: 1.9;
 }
-.footer-grid > div:nth-child(2) > a {
+.footer-grid > div > a:not(.footer-wordmark):not(.admin-link) {
   display: block;
   font-size: 11px;
   margin-bottom: 8px;
@@ -1808,6 +1808,13 @@ details p {
   .footer-grid p {
     font-size: 10px;
   }
+  .footer-wordmark {
+    font-size: 32px;
+    white-space: nowrap;
+  }
+  .footer-wordmark i {
+    font-size: 23px;
+  }
   .footer-bottom {
     flex-wrap: wrap;
     font-size: 7px;
@@ -2179,3 +2186,10 @@ details p {
 }
 
 .address-fields{border:0;padding:0;margin:12px 0;display:grid;gap:18px;min-width:0}.address-fields legend{font:28px Georgia;margin-bottom:18px}.address-fields select{width:100%;padding:13px;background:#fffdf7;border:1px solid #d8d4c5}.account-link{font-size:12px;white-space:nowrap}.account-tabs{display:flex;gap:12px;margin:24px 0}.account-box{max-width:620px;margin:auto}.account-orders{display:grid;gap:16px;margin-top:24px}@media(max-width:760px){.account-link{font-size:10px}.header-actions{gap:5px}.site-header{gap:8px}.wordmark{font-size:30px}}
+
+.account-box > h2 { margin-top: 36px; }
+.account-box .editor-actions { flex-wrap: wrap; margin-top: 20px; }
+.saved-address { margin-top: 18px; padding: 24px; border: 1px solid var(--line); background: #fffdf7; border-radius: 12px; }
+.saved-address address { display: grid; gap: 3px; font-style: normal; overflow-wrap: anywhere; margin: 14px 0 22px; }
+.saved-address address strong { font-size: 18px; }
+.account-box > [role="status"] { margin: 16px 0; padding: 12px 16px; background: var(--sage); border-radius: 8px; }

@@ -1,0 +1,29 @@
+# Customer-flow validation — November 3, 2026
+
+This update was made against the local country-first account implementation (`e444363`). The remote `main` branch was found to contain a divergent implementation (`36f29fd`) with customer-auth/customer-addresses endpoints, password reset and WhatsApp notifications. Both histories are preserved; do not merge the duplicate account systems or their competing `0003` migrations without reconciling them.
+
+## Changes
+
+- Saved addresses appear as readable cards immediately after successful saves and after reloading/signing back in. Editing can be cancelled; failed saves preserve the form and do not report success.
+- Checkout preserves the saved recipient name, shows the signed-in account email as read-only, and offers a retry if account details cannot be loaded.
+- Order emails include escaped HTML and plain text, item snapshots, delivery address, fees, total and the private tracking link. Event-specific dispatch/cancellation messages retain the existing durable notification queue and provider idempotency key.
+- Mobile footer links have spacing and the brand stays on one line.
+- Next.js updated from 16.3.8 to 16.4.5 after the dependency audit reported advisories. The web production dependency audit is now clear.
+
+## Verified
+
+- Ten commerce and email tests, using a fake email provider transport (no messages sent).
+- Six isolated Edge browser scenarios: signup/password mismatch, address create/edit/cancel/reload/sign-in, failed save, signed-in checkout/order history, country restrictions, failed account loading/retry, plus guest homepage/shop/checkout/private tracking. The first account scenario checks the 390px mobile layout as well as desktop.
+- No client exceptions or hydration mismatches in these isolated browser sessions. This does not reproduce browser extensions that modify HTML before React loads.
+- Customer API account isolation and address persistence checks.
+- Local checkout totals, retries, changed-payload rejection, stock limits, cancellation and restoration checks. The first run had an intermittent retry failure; a direct retry and three subsequent runs passed. Failure diagnostics and cleanup now preserve the error response and cancel fictional orders even if an assertion fails.
+- PGlite migrations, atomic order behavior, restricted RPC grants, stock restoration and exclusive email-job claims.
+- API origin/body-size/private-tracking/scheduler-access checks.
+- Web and mobile TypeScript checks and the production web build.
+- `npm audit --omit=dev --workspace @saffron/web`: zero vulnerabilities.
+
+Screenshots and browser traces are in ignored `artifacts/`; fictional accounts/orders are confined to ignored local development data. Browser test orders are cancelled to restore stock.
+
+## Still requires services or business input
+
+Supabase and Resend environment values are not configured locally. Real signup verification, password delivery, transactional inbox delivery and hosted database behavior cannot be certified by these local checks. Configure and test them on staging, including the email retry scheduler, before launch. No live deployment or native-device test was performed in this update. Verified product details, fulfilment and policies remain launch prerequisites described in `DEPLOYMENT.md`.

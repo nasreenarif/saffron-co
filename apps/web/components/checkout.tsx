@@ -25,6 +25,9 @@ export function Checkout() {
     city: "",
   });
   const [error, setError] = useState(""),
+    [account, setAccount] = useState<{ email: string } | null>(null),
+    [accountReady, setAccountReady] = useState(false),
+    [accountError, setAccountError] = useState(""),
     [busy, setBusy] = useState(false),
     [result, setResult] = useState<{
       reference: string;
@@ -32,19 +35,32 @@ export function Checkout() {
       demo: boolean;
       trackingToken?: string;
     } | null>(null);
+  async function loadAccount() {
+    setAccountError("");
+    try {
+      const r = await fetch("/api/customer", { cache: "no-store" });
+      if (!r.ok)
+        throw new Error(
+          "Unable to load your delivery details. Please try again.",
+        );
+      const data = await r.json();
+      setAccount(data.user);
+      if (data.user)
+        setCustomer((c) => ({
+          ...c,
+          ...data.address,
+          name: data.address?.name || data.user.name || c.name,
+          email: data.user.email,
+        }));
+      setAccountReady(true);
+    } catch {
+      setAccountError(
+        "Unable to load your delivery details. Please try again.",
+      );
+    }
+  }
   useEffect(() => {
-    void fetch("/api/customer")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.user)
-          setCustomer((c) => ({
-            ...c,
-            ...data.address,
-            name: data.user.name || c.name,
-            email: data.user.email,
-          }));
-      })
-      .catch(() => {});
+    void loadAccount();
   }, []);
   const attempt = useRef({ signature: "", key: "" });
   let totals: ReturnType<typeof quote> | null = null;
@@ -75,7 +91,9 @@ export function Checkout() {
       });
       const data = await response.json();
       if (!response.ok)
-        throw new Error(data.error || "Unable to submit your preview order.");
+        throw new Error(
+          data.error || "Unable to place your order. Please try again.",
+        );
       setResult(data);
       clear();
       await refresh();
@@ -103,10 +121,16 @@ export function Checkout() {
           Order <strong>{result.reference}</strong> has been received.
         </p>
         <p>{money(result.total)} · Cash on delivery</p>
-        {result.demo && (
+        {result.demo ? (
           <div className="sample-callout">
-            Development order. No payment or delivery will be arranged.
+            Development order. No email, payment or delivery will be arranged.
           </div>
+        ) : (
+          <p>
+            A confirmation email will be sent to{" "}
+            <strong>{account?.email || customer.email}</strong>. Keep your
+            tracking link below.
+          </p>
         )}
         {result.trackingToken && (
           <Link
@@ -131,6 +155,24 @@ export function Checkout() {
         </Link>
       </div>
     );
+  if (!accountReady)
+    return (
+      <div className="empty-state">
+        {accountError ? (
+          <>
+            <p role="alert">{accountError}</p>
+            <button
+              className="button outline"
+              onClick={() => void loadAccount()}
+            >
+              Try again
+            </button>
+          </>
+        ) : (
+          <p>Loading your delivery details…</p>
+        )}
+      </div>
+    );
   return (
     <>
       <div className="page-heading">
@@ -153,13 +195,22 @@ export function Checkout() {
               Our collection is getting ready. Ordering opens soon.
             </div>
           )}
-          <p>
-            Already a customer?{" "}
-            <Link className="text-link" href="/account?next=checkout">
-              Sign in or create an account
-            </Link>
-            , or continue as a guest.
-          </p>
+          {account ? (
+            <p>
+              Signed in as <strong>{account.email}</strong>.{" "}
+              <Link className="text-link" href="/account">
+                Manage your saved address
+              </Link>
+            </p>
+          ) : (
+            <p>
+              Already a customer?{" "}
+              <Link className="text-link" href="/account?next=checkout">
+                Sign in or create an account
+              </Link>
+              , or continue as a guest.
+            </p>
+          )}
           <AddressFields value={customer} onChange={setCustomer} />
           <h2>Contact details</h2>
           <div className="form-grid">
@@ -192,6 +243,7 @@ export function Checkout() {
                 {field.label}
                 <input
                   required
+                  readOnly={field.name === "email" && !!account}
                   type={field.type}
                   value={customer[field.name]}
                   placeholder={

@@ -39,7 +39,8 @@ The app shares the catalog, validation, price rules and checkout API. Cart conte
 
 ## Validation
 
-- `npm test`: seven shared commerce/validation tests.
+- `npm test`: ten commerce/validation and transactional email checks, including escaped HTML, order totals, private tracking and provider retry idempotency. The email tests use a fake transport and do not send mail.
+- `npm run test:browser`: customer browser scenarios against the running local development server, using an isolated Microsoft Edge session. Covers address save/edit/cancel/reload, sign-in, failed saves, country rules, checkout and recovery from an account-loading failure. Fictional orders are cancelled; screenshots/traces and local test accounts stay ignored by Git.
 - `node scripts/test-database.mjs`: migrations and seed in an isolated PGlite PostgreSQL engine; order totals, duplicate retries, stock rollback/restoration, product writes, approval checks, restricted RPC grants and notification claims.
 - `node scripts/test-preview.mjs`: running local API integration checks; creates a fictional order and leaves it cancelled.
 - `node scripts/test-security.mjs`: running-server origin, payload-size, tracking and scheduler access checks.
@@ -48,7 +49,7 @@ The app shares the catalog, validation, price rules and checkout API. Cart conte
 
 Verified locally: web build, TypeScript, commerce/database/API/security tests, browser product editing and checkout, Android bundle compilation. Hosted Supabase authentication/email delivery, multi-connection PostgreSQL concurrency and physical mobile devices still need staging tests.
 
-Production website dependency audit: zero reported vulnerabilities on October 3, 2026. The full workspace audit reports 23 findings in the mobile toolchain dependency tree (7 moderate, 16 high). Review upstream fixes before native distribution; the suggested automatic fix downgrades Expo/React Native across major versions and was not applied.
+The website was updated to Next.js 16.4.5 on November 3, 2026. `npm audit --omit=dev --workspace @saffron/web` reports zero vulnerabilities. The mobile toolchain needs a separate current dependency review before native distribution; do not force major Expo/React Native downgrades as an automated fix.
 
 ## Structure
 

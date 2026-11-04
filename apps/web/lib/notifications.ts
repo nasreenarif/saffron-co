@@ -2,7 +2,7 @@ import "server-only";
 import { rpc, supabase } from "./supabase";
 import { siteOrigin, isLocal } from "./config";
 import { createHmac } from "node:crypto";
-import { money } from "@saffron/core";
+import { deliverOrderEmail, type EmailOrder } from "./order-email";
 export async function sendNotifications() {
   if (isLocal())
     return {
@@ -21,16 +21,11 @@ export async function sendNotifications() {
   for (const job of jobs) {
     try {
       const rows = await supabase<
-        {
-          reference: string;
+        (EmailOrder & {
           idempotency_key: string;
-          delivery: { email: string };
-          total_minor: number;
-          carrier: string;
-          tracking_number: string;
-        }[]
+        })[]
       >(
-        `/rest/v1/orders?id=eq.${job.order_id}&select=reference,idempotency_key,delivery,total_minor,carrier,tracking_number`,
+        `/rest/v1/orders?id=eq.${job.order_id}&select=reference,idempotency_key,delivery,subtotal_minor,shipping_minor,total_minor,carrier,tracking_number,order_items(product_name,quantity,unit_price_minor)`,
       );
       const order = rows[0];
       if (!order) throw new Error("Order missing.");
@@ -38,22 +33,10 @@ export async function sendNotifications() {
         .update(order.idempotency_key)
         .digest("hex");
       const link = `${siteOrigin()}/track#${order.reference}:${key}`;
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        signal: AbortSignal.timeout(12000),
-        headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-          "Content-Type": "application/json",
-          "Idempotency-Key": job.id,
-        },
-        body: JSON.stringify({
-          from: process.env.EMAIL_FROM,
-          to: [order.delivery.email],
-          subject: `Saffron Co. · ${order.reference} · ${job.event}`,
-          text: `Your order ${order.reference}: ${job.event}.\nOrder total: ${money(order.total_minor)}. Payment method: cash on delivery.\n${job.event === "dispatched" ? `Courier: ${order.carrier}\nTracking number: ${order.tracking_number}\n` : ""}\nView your order securely: ${link}\n\nThank you for choosing Saffron Co.`,
-        }),
-      });
-      if (!response.ok) throw new Error("Email service unavailable.");
+      await deliverOrderEmail(
+        { apiKey: process.env.RESEND_API_KEY, from: process.env.EMAIL_FROM },
+        { id: job.id, event: job.event, order, trackingUrl: link },
+      );
       await supabase(`/rest/v1/notification_jobs?id=eq.${job.id}`, {
         method: "PATCH",
         body: JSON.stringify({ status: "sent", locked_until: null }),
