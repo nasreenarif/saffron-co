@@ -8,11 +8,11 @@
 - Notification migration 0006 is applied. Failed jobs back off, test recipients are filtered before claiming jobs, and attempts are capped at five. Workers update only the attempt they claimed. Provider acceptance followed by a failed database write remains deferred, not falsely reported sent. Retries stop before the provider's 24-hour idempotency window expires. The dashboard and operations checker flag exhausted jobs for review.
 - /api/notifications supports the protected scheduler key and authenticated staff. GET checks credential byte lengths before constant-time comparison, including malformed multibyte values. Provider bodies, tracking tokens and keys are not logged.
 
-## Activate after website hosting
+## Connected hosting and operations
 
-Set the real HTTPS SITE_URL, server-only Supabase/Resend/cron/tracking secrets and verified sender. Keep ORDER_TRACKING_SECRET stable so existing private order links remain valid. Keep LAUNCH_APPROVED=false until launch checks pass. Confirm the hosting plan permits commercial use. On a conventional Node host, set PORT and use the start:hosted workspace script; on a serverless host, use its Next.js adapter and allow 60 seconds for notification routes (the worker stops after 45 seconds).
+Netlify Free is live at https://saffron-co-shop.netlify.app with the HTTPS SITE_URL and production-only Supabase/Resend/cron/tracking environment values. The function runtime is explicitly pinned to nodejs22.x in the Netlify UI. A verified sending domain is still pending. Keep ORDER_TRACKING_SECRET stable so existing private order links remain valid. Keep LAUNCH_APPROVED=false until launch checks pass. Confirm the hosting plan permits commercial use. On a conventional Node host, set PORT and use the start:hosted workspace script; on a serverless host, use its Next.js adapter and allow 60 seconds for notification routes (the worker stops after 45 seconds).
 
-In GitHub repository settings, add variable SAFFRON_SITE_URL (the exact HTTPS origin) and secret SAFFRON_CRON_SECRET (the same value as the site's CRON_SECRET). The operations workflow runs at minutes 17 and 47 and can be run manually. It remains inactive without the URL. It fails if the site/database is unavailable, the email batch fails, an acknowledgement is deferred, or an exhausted job needs review. Configure GitHub Actions failure notifications for the owner. Schedules can be delayed; this is retry/health coverage, not an uptime SLA. Never put the key in the URL or workflow source. Redirects are rejected rather than forwarding credentials.
+GitHub repository variable SAFFRON_SITE_URL contains the hosted HTTPS origin; private secret SAFFRON_CRON_SECRET matches the site's CRON_SECRET. Both are configured. The direct hosted check passed with zero messages sent; the owner confirmed hosted login and MFA. The operations workflow runs at minutes 17 and 47 and can be run manually. It remains inactive without the URL. It fails if the site/database is unavailable, the email batch fails, an acknowledgement is deferred, or an exhausted job needs review. Configure GitHub Actions failure notifications for the owner. Schedules can be delayed; this is retry/health coverage, not an uptime SLA. Never put the key in the URL or workflow source. Redirects are rejected rather than forwarding credentials.
 
 ## Encrypted database backups
 
@@ -37,9 +37,9 @@ Check Resend by job/provider ID before any resend. A provider-accepted email who
 ## Release checks still requiring external inputs
 
 1. Final supplier product data, prices, stock, approved policies, support and fulfilment details.
-2. Website host, domain and verified Resend sender; public authentication SMTP and exact deployed callback URLs. Set AUTH_EMAIL_READY=true only after signup and password-reset delivery pass for real recipients.
+2. Custom domain and verified Resend sender; public authentication SMTP. Free hosting and exact hosted authentication callbacks are configured. Set AUTH_EMAIL_READY=true only after signup and password-reset delivery pass for real recipients.
 3. Hosted end-to-end checkout, concurrent last-item purchases, dispatch/cancellation and real email failure recovery.
-4. Activate operations scheduling/owner notifications, take an off-site encrypted database backup, and complete a disposable restore drill.
+4. Review operations workflow failures in GitHub, confirm owner failure-notification preferences, take an off-site encrypted database backup, and complete a disposable restore drill. Operations scheduling is active.
 5. Approve launch and enable the dashboard checkout switch only after these checks pass.
 
 Native mobile account screens and app-store distribution are outside this website update.

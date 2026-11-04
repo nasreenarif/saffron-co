@@ -3,6 +3,7 @@
   command = "npm run build --workspace @saffron/web"
   publish = "apps/web/.next"
 
+# Set AWS_LAMBDA_JS_RUNTIME=nodejs22.x in the Netlify UI (not in this file).
 [build.environment]
   NODE_VERSION = "22.19.0"
   NEXT_TELEMETRY_DISABLED = "1"

@@ -4,7 +4,9 @@ English skincare storefront, business dashboard and React Native mobile app for 
 
 ## Hosting
 
-Netlify Free is connected to this private repository as `saffron-co-shop`. Service credentials are configured privately for production, but the website is **not live yet** because Netlify returned an internal server-function upload error. See [deployment status and resumption steps](DEPLOYMENT.md#current-hosting-status--november-4-2026). The application remains closed for ordering and restricted email testing.
+[Open Saffron Co.](https://saffron-co-shop.netlify.app) · [Staff sign-in](https://saffron-co-shop.netlify.app/login)
+
+The website is hosted on Netlify Free with Supabase, required staff MFA and restricted Resend testing. Checkout remains closed until products, policies and email delivery are approved. GitHub `main` automatically deploys application updates; local-only edits do not. Server credentials stay private, and the GitHub repository remains private. See [deployment details](DEPLOYMENT.md#current-hosting-status--november-4-2026).
 
 ## Local development
 
