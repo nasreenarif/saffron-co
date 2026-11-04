@@ -7,7 +7,7 @@ import {
   requireStaff,
   HttpError,
 } from "@/lib/security";
-import { isLocal } from "@/lib/config";
+import { isLocal, hasDatabase } from "@/lib/config";
 import { supabase } from "@/lib/supabase";
 export async function GET() {
   try {
@@ -26,6 +26,13 @@ export async function POST(request: Request) {
     const body = await readJson(request, 3000);
     if (typeof body.email !== "string" || typeof body.password !== "string")
       throw new HttpError("Enter your email and password.", 400);
+    if (!hasDatabase())
+      throw new HttpError(
+        isLocal()
+          ? "Staff sign-in is not configured yet. The local development dashboard is available at /admin."
+          : "Staff sign-in is temporarily unavailable. Please contact the store owner.",
+        503,
+      );
     const response = await fetch(
       `${process.env.SUPABASE_URL}/auth/v1/token?grant_type=password`,
       {

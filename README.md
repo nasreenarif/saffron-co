@@ -41,8 +41,11 @@ The app shares the catalog, validation, price rules and checkout API. Cart conte
 
 ## Validation
 
-- `npm test`: ten commerce/validation and transactional email checks, including escaped HTML, order totals, private tracking and provider retry idempotency. The email tests use a fake transport and do not send mail.
+- `npm test`: eleven commerce/validation and transactional email checks, including admin input validation, escaped HTML, order totals, private tracking and provider retry idempotency. The email tests use a fake transport and do not send mail.
+- `npm run test:admin`: seven admin storage scenarios in an isolated temporary directory. Covers visibility, edits, stale inventory, validation, order transitions, cancellation and settings without changing your store data.
+- `npm run test:admin:production`: after `npm run build`, starts a temporary production server and loopback fake Supabase service to check real route authentication/authorization, cookie flags, origin protection, validation and logout. Does not contact hosted services.
 - `npm run test:browser`: customer browser scenarios against the running local development server, using an isolated Microsoft Edge session. Covers address save/edit/cancel/reload, sign-in, failed saves, country rules, checkout and recovery from an account-loading failure. Fictional orders are cancelled; screenshots/traces and local test accounts stay ignored by Git.
+- The browser suite also contains fourteen admin scenarios with isolated response fixtures, including product/settings/order forms, failed loads/saves, revoked access, unsaved edits, email failures, sign-out and mobile layout. See [admin validation](docs/admin-validation.md) for the boundaries of these checks.
 - `node scripts/test-database.mjs`: migrations and seed in an isolated PGlite PostgreSQL engine; order totals, duplicate retries, stock rollback/restoration, product writes, approval checks, restricted RPC grants and notification claims.
 - `node scripts/test-preview.mjs`: running local API integration checks; creates a fictional order and leaves it cancelled.
 - `node scripts/test-security.mjs`: running-server origin, payload-size, tracking and scheduler access checks.

@@ -36,7 +36,10 @@ export const dashboard = () =>
   isLocal() ? local.dashboard() : remote.remoteDashboard();
 export const createOrder = (input: Parameters<typeof local.createOrder>[0]) =>
   isLocal() ? local.createOrder(input) : remote.remoteCreateOrder(input);
-export const updateProduct = (input: Product, actor: string) =>
+export const updateProduct = (
+  input: Product & { expectedStock?: number },
+  actor: string,
+) =>
   isLocal()
     ? local.updateProduct(input)
     : remote.remoteUpdateProduct(input, actor);

@@ -13,6 +13,7 @@ for (const file of [
   "0001_store_foundation.sql",
   "0002_commerce_operations.sql",
   "0003_customer_accounts.sql",
+  "0004_admin_write_guards.sql",
 ])
   await db.exec(
     (await readFile("supabase/migrations/" + file, "utf8")).replace(
@@ -133,8 +134,20 @@ assert.equal(
     .stock,
   3,
 );
+await assert.rejects(
+  () =>
+    db.query("select save_product($1,$2)", [
+      { ...product, expectedStock: 1 },
+      actor,
+    ]),
+  /stock changed/i,
+);
+await assert.rejects(
+  () => db.query("select save_product($1,$2)", [product, actor]),
+  /out of date/i,
+);
 await db.query("select save_product($1,$2)", [
-  { ...product, stock: 3, name: "Updated cleanser" },
+  { ...product, expectedStock: 3, stock: 3, name: "Updated cleanser" },
   actor,
 ]);
 assert.equal(
@@ -177,6 +190,64 @@ await assert.rejects(() =>
     "tracking-c",
     170000,
   ]),
+);
+// Exercise the remaining admin order transitions and null dispatch guards.
+await db.exec(
+  "update products set metadata=metadata||'{\"approved\":true}'::jsonb;",
+);
+const second = await place([
+  customer,
+  [{ productId: id, quantity: 1 }],
+  "admin-dispatch-test",
+  "fingerprint-dispatch",
+  "tracking-dispatch",
+  170000,
+]);
+const secondId = (
+  await db.query("select id from orders where reference=$1", [second.reference])
+).rows[0].id;
+const status = (value, carrier = "", tracking = "") =>
+  db.query("select change_order_status($1,$2,$3,$4,$5)", [
+    secondId,
+    value,
+    carrier,
+    tracking,
+    actor,
+  ]);
+await assert.rejects(() => status(null), /valid status/);
+await status("confirmed");
+await assert.rejects(() => status("dispatched", null, null), /courier/);
+await assert.rejects(() => status("dispatched", " ", " "), /courier/);
+await assert.rejects(
+  () => status("dispatched", "x".repeat(101), "TRACK"),
+  /too long/,
+);
+await status("dispatched", " Test Courier ", " TRACK-123 ");
+await status("delivered");
+await status("delivered");
+await assert.rejects(() => status("cancelled"), /not available/);
+const dispatched = (
+  await db.query("select carrier,tracking_number from orders where id=$1", [
+    secondId,
+  ])
+).rows[0];
+assert.deepEqual(dispatched, {
+  carrier: "Test Courier",
+  tracking_number: "TRACK-123",
+});
+assert.equal(
+  (
+    await db.query(
+      "select count(*)::int as n from notification_jobs where order_id=$1",
+      [secondId],
+    )
+  ).rows[0].n,
+  4,
+);
+assert.equal(
+  (await db.query("select stock from variants where id=$1", [id])).rows[0]
+    .stock,
+  2,
 );
 await db.close();
 console.log(

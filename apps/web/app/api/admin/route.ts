@@ -30,6 +30,8 @@ export async function PATCH(request: Request) {
     const actor = await requireStaff();
     await rateLimit(request, "admin", 120);
     const input = await readJson(request, 70000);
+    if (!input || typeof input !== "object" || Array.isArray(input))
+      throw new Error("Enter a valid admin update.");
     let result;
     if (input.type === "product") result = await updateProduct(input, actor);
     else if (input.type === "order") {

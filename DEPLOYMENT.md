@@ -6,6 +6,7 @@ The code contains a local development adapter and a Supabase production adapter.
 
 1. Create a project in the business owner's account. Keep database and service-role credentials private.
 2. Apply migrations in numerical order from `supabase/migrations`. They create RLS-protected catalog/order tables, staff roles, inventory transactions, notification jobs, audit events and rate-limit storage.
+   Use migrations from the selected `codex/customer-flow-fixes` branch. `0004_admin_write_guards.sql` must be applied with this admin release: it checks the editor's original stock under the database lock and rejects stale inventory updates, and validates dispatch details. Existing products must be reopened in the updated editor before saving. Do not mix migrations from the divergent account implementation on remote `main`.
 3. Optionally run `supabase/seed.sql` for the starter catalog. Seed products are visible but unapproved. It does not overwrite existing products. Ingredient fields are intentionally empty.
 4. Customer accounts use Supabase Authentication with email confirmation. Add the deployed `/account` URL to the provider's allowed redirect URLs, and configure a verified email sender before enabling public sign-up. Customer profiles and orders are owner-scoped; public sign-up does not grant staff access.
 5. Create/invite the owner's account in Supabase Authentication. Add its UUID to `public.staff` with role `owner` using the database console. Never expose the service-role key to a browser or mobile app.

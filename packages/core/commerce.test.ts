@@ -34,6 +34,37 @@ test("requires business settings before enabling checkout", () => {
   );
   assert.equal(validateSettings(defaultSettings).checkoutEnabled, false);
 });
+test("admin validation rejects whitespace-only policies, invalid flags and malformed image URLs", () => {
+  assert.throws(() =>
+    validateSettings({ ...defaultSettings, checkoutEnabled: "false" }),
+  );
+  assert.throws(() =>
+    validateSettings({
+      ...defaultSettings,
+      checkoutEnabled: true,
+      supportEmail: "owner@example.com",
+      deliveryEstimate: " ",
+      returnsPolicy: " ",
+      privacyPolicy: " ",
+      termsPolicy: " ",
+    }),
+  );
+  assert.equal(
+    validateSettings({
+      ...defaultSettings,
+      supportEmail: " owner@example.com ",
+    }).supportEmail,
+    "owner@example.com",
+  );
+  for (const imageUrl of [
+    "https://",
+    "https://user:secret@example.com/photo.jpg",
+    "javascript:alert(1)",
+  ])
+    assert.throws(() => validateProduct({ ...products[0], imageUrl }));
+  assert.throws(() => validateProduct({ ...products[0], published: "false" }));
+  assert.throws(() => validateProduct({ ...products[0], approved: "true" }));
+});
 test("preserves fractional rupees in displayed totals", () => {
   assert.equal(money(145050), "Rs. 1,450.50");
   assert.equal(money(145000), "Rs. 1,450");

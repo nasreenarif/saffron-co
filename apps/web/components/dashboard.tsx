@@ -24,31 +24,68 @@ export function Dashboard() {
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [failure, setFailure] = useState(""),
+    [loading, setLoading] = useState(true),
+    [dirty, setDirty] = useState(false),
+    [version, setVersion] = useState(0),
     [edit, setEdit] = useState<Product | null>(null),
     [query, setQuery] = useState("");
   const router = useRouter();
   const { refresh } = useShop();
   async function load() {
     setFailure("");
+    setLoading(true);
     try {
       const r = await fetch("/api/admin", { cache: "no-store" });
       if (r.status === 401) {
+        setData(null);
+        setEdit(null);
         router.replace("/login");
         return;
       }
       const body = await r.json();
+      if (r.status === 403) {
+        setData(null);
+        setEdit(null);
+      }
       if (!r.ok) throw new Error(body.error);
       setData(body);
+      setVersion((v) => v + 1);
     } catch (e) {
       setFailure((e as Error).message);
+    } finally {
+      setLoading(false);
     }
   }
   useEffect(() => {
     void load();
   }, []);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  function discardChanges() {
+    if (dirty && !window.confirm("Discard your unsaved changes?")) return false;
+    setDirty(false);
+    return true;
+  }
+  const visibleOrders = (data?.orders || [])
+    .filter(
+      (o) =>
+        tab !== "Orders" ||
+        `${o.reference} ${o.customer.name} ${o.customer.email} ${o.customer.city}`
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
+    )
+    .slice(0, tab === "Overview" ? 5 : 200);
   async function update(payload: unknown) {
     setBusy(true);
     setMessage("");
+    setFailure("");
     try {
       const r = await fetch("/api/admin", {
         method: "PATCH",
@@ -57,16 +94,23 @@ export function Dashboard() {
       });
       const body = await r.json();
       if (r.status === 401) {
+        setData(null);
+        setEdit(null);
         router.replace("/login");
         return;
       }
+      if (r.status === 403) {
+        setData(null);
+        setEdit(null);
+      }
       if (!r.ok) throw new Error(body.error);
+      setDirty(false);
       setMessage("Saved successfully.");
       setEdit(null);
       await load();
       await refresh();
     } catch (e) {
-      setMessage((e as Error).message);
+      setFailure((e as Error).message || "Unable to save. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -74,7 +118,13 @@ export function Dashboard() {
   return (
     <div className="admin-layout">
       <aside className="admin-sidebar">
-        <Link href="/" className="wordmark">
+        <Link
+          href="/"
+          className="wordmark"
+          onClick={(e) => {
+            if (busy || !discardChanges()) e.preventDefault();
+          }}
+        >
           Saffron <i>Co.</i>
           <span>BUSINESS DASHBOARD</span>
         </Link>
@@ -82,17 +132,28 @@ export function Dashboard() {
           {["Overview", "Products", "Orders", "Settings"].map((t) => (
             <button
               key={t}
+              disabled={busy || loading}
               aria-current={tab === t ? "page" : undefined}
               onClick={() => {
+                if (t === tab || !discardChanges()) return;
                 setTab(t);
                 setEdit(null);
+                setMessage("");
+                setFailure("");
               }}
             >
               {t}
             </button>
           ))}
         </nav>
-        <Link href="/">Visit the store ↗</Link>
+        <Link
+          href="/"
+          onClick={(e) => {
+            if (busy || !discardChanges()) e.preventDefault();
+          }}
+        >
+          Visit the store ↗
+        </Link>
         <p className="admin-preview">
           {data?.mode === "development"
             ? "DEVELOPMENT WORKSPACE · Orders here are for testing."
@@ -100,19 +161,44 @@ export function Dashboard() {
         </p>
         <button
           className="button outline"
+          disabled={busy || loading}
           onClick={async () => {
-            await fetch("/api/auth", { method: "DELETE" });
-            router.replace("/login");
+            if (!discardChanges()) return;
+            setEdit(null);
+            setVersion((v) => v + 1);
+            setBusy(true);
+            setFailure("");
+            setMessage("");
+            try {
+              const r = await fetch("/api/auth", { method: "DELETE" });
+              if (!r.ok)
+                throw new Error("Unable to sign out. Please try again.");
+              router.replace(data?.mode === "development" ? "/" : "/login");
+            } catch (e) {
+              setFailure((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
           }}
         >
-          Sign out
+          {data?.mode === "development" ? "Leave dashboard" : "Sign out"}
         </button>
       </aside>
       <main className="admin-main">
         <div className="admin-top">
           <span>YOUR BUSINESS, AT A GLANCE</span>
-          <button className="button outline" onClick={() => void load()}>
-            Refresh dashboard
+          <button
+            className="button outline"
+            disabled={busy || loading}
+            onClick={() => {
+              if (!discardChanges()) return;
+              setEdit(null);
+              setVersion((v) => v + 1);
+              setMessage("");
+              void load();
+            }}
+          >
+            {loading ? "Refreshing…" : "Refresh dashboard"}
           </button>
         </div>
         <div className="admin-title">
@@ -138,7 +224,11 @@ export function Dashboard() {
           </p>
         )}
         {!data ? (
-          <p>Loading your workspace…</p>
+          <p>
+            {loading
+              ? "Loading your workspace…"
+              : "Your workspace could not be loaded. Use Refresh dashboard to try again."}
+          </p>
         ) : (
           <>
             <div className="stat-grid">
@@ -148,7 +238,7 @@ export function Dashboard() {
                 <small>Most recent 200 orders</small>
               </div>
               <div>
-                <span>Active order value</span>
+                <span>Non-cancelled order value</span>
                 <strong>
                   {money(
                     data.orders
@@ -206,19 +296,36 @@ export function Dashboard() {
                   disabled={busy}
                   onClick={async () => {
                     setBusy(true);
+                    setMessage("");
+                    setFailure("");
                     try {
                       const r = await fetch("/api/notifications", {
                         method: "POST",
                       });
                       const body = await r.json();
+                      if (r.status === 401) {
+                        setData(null);
+                        router.replace("/login");
+                        return;
+                      }
+                      if (!r.ok)
+                        throw new Error(
+                          body.error || "Unable to process email queue.",
+                        );
                       setMessage(
-                        body.error ||
-                          body.message ||
+                        body.message ||
                           `Emails sent: ${body.sent}; failed: ${body.failed}`,
                       );
                       await load();
-                    } catch {
-                      setMessage("Unable to process email queue.");
+                      if (body.failed > 0)
+                        setFailure(
+                          `${body.failed} email(s) could not be sent. Review the email service and retry the queue.`,
+                        );
+                    } catch (e) {
+                      setFailure(
+                        (e as Error).message ||
+                          "Unable to process email queue.",
+                      );
                     } finally {
                       setBusy(false);
                     }
@@ -231,9 +338,16 @@ export function Dashboard() {
             {tab === "Products" &&
               (edit ? (
                 <ProductEditor
+                  key={edit.id}
                   product={edit}
                   busy={busy}
-                  onCancel={() => setEdit(null)}
+                  onDirty={setDirty}
+                  onCancel={() => {
+                    if (discardChanges()) {
+                      setEdit(null);
+                      setFailure("");
+                    }
+                  }}
                   onSave={(p) => void update({ type: "product", ...p })}
                 />
               ) : (
@@ -242,6 +356,7 @@ export function Dashboard() {
                     <h2>Products & stock</h2>
                     <button
                       className="button primary"
+                      disabled={busy || loading}
                       onClick={() =>
                         setEdit({
                           id: crypto.randomUUID(),
@@ -286,6 +401,7 @@ export function Dashboard() {
                         </div>
                         <button
                           className="button outline"
+                          disabled={busy || loading}
                           onClick={() => setEdit(p)}
                         >
                           Edit {p.name}
@@ -297,8 +413,10 @@ export function Dashboard() {
               ))}
             {tab === "Settings" && (
               <SettingsEditor
+                key={version}
                 settings={data.settings}
                 busy={busy}
+                onDirty={setDirty}
                 onSave={(s) => void update({ type: "settings", settings: s })}
               />
             )}
@@ -307,33 +425,31 @@ export function Dashboard() {
                 <h2>{tab === "Overview" ? "Recent orders" : "Orders"}</h2>
                 {tab === "Orders" && (
                   <input
+                    disabled={busy}
                     aria-label="Search orders"
-                    placeholder="Search reference, customer or city"
+                    placeholder="Search reference, customer, email or city"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                   />
                 )}
                 <div className="order-list">
-                  {data.orders
-                    .filter((o) =>
-                      `${o.reference} ${o.customer.name} ${o.customer.city}`
-                        .toLowerCase()
-                        .includes(query.toLowerCase()),
-                    )
-                    .slice(0, tab === "Overview" ? 5 : 200)
-                    .map((o) => (
-                      <OrderEditor
-                        key={o.id + "-" + o.status}
-                        order={o}
-                        busy={busy}
-                        onSave={(input) =>
-                          void update({ type: "order", ...input })
-                        }
-                      />
-                    ))}
+                  {visibleOrders.map((o) => (
+                    <OrderEditor
+                      key={o.id + "-" + o.status}
+                      order={o}
+                      busy={busy}
+                      onSave={(input) =>
+                        void update({ type: "order", ...input })
+                      }
+                    />
+                  ))}
                 </div>
-                {!data.orders.length && (
-                  <p>Your first order will appear here.</p>
+                {!visibleOrders.length && (
+                  <p>
+                    {data.orders.length
+                      ? "No orders match your search."
+                      : "Your first order will appear here."}
+                  </p>
                 )}
               </section>
             )}
@@ -348,25 +464,32 @@ function ProductEditor({
   busy,
   onSave,
   onCancel,
+  onDirty,
 }: {
   product: Product;
   busy: boolean;
-  onSave: (p: Product) => void;
+  onSave: (p: Product & { expectedStock?: number }) => void;
   onCancel: () => void;
+  onDirty: (dirty: boolean) => void;
 }) {
   const [p, setP] = useState(product);
+  useEffect(() => {
+    onDirty(JSON.stringify(p) !== JSON.stringify(product));
+  }, [p, product, onDirty]);
   const text = (key: keyof Product, label: string, multiline = false) => (
     <label>
       {label}
       {multiline ? (
         <textarea
+          disabled={busy}
           rows={4}
           value={String(p[key] || "")}
-          maxLength={8000}
+          maxLength={key === "detail" ? 4000 : 8000}
           onChange={(e) => setP({ ...p, [key]: e.target.value })}
         />
       ) : (
         <input
+          disabled={busy}
           value={String(p[key] || "")}
           maxLength={1000}
           onChange={(e) => setP({ ...p, [key]: e.target.value })}
@@ -379,7 +502,7 @@ function ProductEditor({
       className="admin-panel checkout-form"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave(p);
+        onSave({ ...p, expectedStock: product.stock });
       }}
     >
       <h2>Edit product</h2>
@@ -389,6 +512,7 @@ function ProductEditor({
         <label>
           Category
           <select
+            disabled={busy}
             value={p.category}
             onChange={(e) =>
               setP({ ...p, category: e.target.value as Product["category"] })
@@ -402,6 +526,7 @@ function ProductEditor({
         <label>
           Price (PKR)
           <input
+            disabled={busy}
             type="number"
             min={1}
             step=".01"
@@ -415,6 +540,7 @@ function ProductEditor({
         <label>
           Stock
           <input
+            disabled={busy}
             type="number"
             min={0}
             step="1"
@@ -433,6 +559,7 @@ function ProductEditor({
       {text("warnings", "Verified precautions", true)}
       <label className="check-row">
         <input
+          disabled={busy}
           type="checkbox"
           checked={p.approved === true}
           onChange={(e) => setP({ ...p, approved: e.target.checked })}
@@ -441,6 +568,7 @@ function ProductEditor({
       </label>
       <label className="check-row">
         <input
+          disabled={busy}
           type="checkbox"
           checked={p.published !== false}
           onChange={(e) => setP({ ...p, published: e.target.checked })}
@@ -451,7 +579,12 @@ function ProductEditor({
         <button className="button primary" disabled={busy}>
           Save product
         </button>
-        <button type="button" className="button outline" onClick={onCancel}>
+        <button
+          type="button"
+          className="button outline"
+          disabled={busy}
+          onClick={onCancel}
+        >
           Cancel
         </button>
       </div>
@@ -462,12 +595,19 @@ function SettingsEditor({
   settings,
   busy,
   onSave,
+  onDirty,
 }: {
   settings: StoreSettings;
   busy: boolean;
   onSave: (s: StoreSettings) => void;
+  onDirty: (dirty: boolean) => void;
 }) {
   const [s, setS] = useState({ ...defaultSettings, ...settings });
+  useEffect(() => {
+    onDirty(
+      JSON.stringify(s) !== JSON.stringify({ ...defaultSettings, ...settings }),
+    );
+  }, [s, settings, onDirty]);
   return (
     <form
       className="admin-panel checkout-form"
@@ -484,6 +624,7 @@ function SettingsEditor({
               ? "Delivery fee (PKR)"
               : "Free delivery threshold (PKR; 0 disables)"}
             <input
+              disabled={busy}
               type="number"
               min={0}
               step=".01"
@@ -517,6 +658,7 @@ function SettingsEditor({
             }[k]
           }
           <textarea
+            disabled={busy}
             rows={k.includes("Policy") ? 6 : 2}
             maxLength={15000}
             value={s[k]}
@@ -526,6 +668,7 @@ function SettingsEditor({
       ))}
       <label className="check-row">
         <input
+          disabled={busy}
           type="checkbox"
           checked={s.checkoutEnabled}
           onChange={(e) => setS({ ...s, checkoutEnabled: e.target.checked })}
@@ -597,7 +740,11 @@ function OrderEditor({
         >
           <label>
             Order status
-            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <select
+              disabled={busy}
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+            >
               {[
                 o.status,
                 ...(
@@ -619,6 +766,7 @@ function OrderEditor({
               <label>
                 Courier
                 <input
+                  disabled={busy}
                   required
                   maxLength={100}
                   value={carrier}
@@ -628,6 +776,7 @@ function OrderEditor({
               <label>
                 Tracking number
                 <input
+                  disabled={busy}
                   required
                   maxLength={150}
                   value={trackingNumber}

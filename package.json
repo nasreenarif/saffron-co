@@ -12,7 +12,9 @@
     "mobile": "npm run start --workspace @saffron/mobile",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "node --experimental-strip-types --test packages/core/commerce.test.ts scripts/test-email.mjs",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "test:admin": "node --experimental-strip-types --test scripts/test-admin-local.mjs",
+    "test:admin:production": "node scripts/test-admin-production.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",

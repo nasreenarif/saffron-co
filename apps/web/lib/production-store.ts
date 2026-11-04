@@ -170,9 +170,23 @@ export async function remoteCreateOrder(input: {
   );
   return { ...result, demo: false, trackingToken };
 }
-export async function remoteUpdateProduct(input: Product, actor: string) {
-  const p = validateProduct(input);
-  await rpc("save_product", { p_product: p, p_actor: actor });
+export async function remoteUpdateProduct(
+  input: Product & { expectedStock?: number },
+  actor: string,
+) {
+  const { expectedStock, ...values } = input;
+  const p = validateProduct(values);
+  if (
+    expectedStock !== undefined &&
+    (!Number.isSafeInteger(expectedStock) || expectedStock < 0)
+  )
+    throw new Error(
+      "Refresh the dashboard and reopen the product before saving.",
+    );
+  await rpc("save_product", {
+    p_product: { ...p, expectedStock },
+    p_actor: actor,
+  });
   return p;
 }
 export async function remoteUpdateOrder(

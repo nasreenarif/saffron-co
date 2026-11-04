@@ -277,8 +277,23 @@ export function validateProduct(input: unknown): Product {
       (typeof p[key] !== "string" || p[key]!.length > 8000)
     )
       throw new Error(`Invalid ${key}.`);
-  if (p.imageUrl && !/^https:\/\//.test(p.imageUrl))
-    throw new Error("Use an HTTPS image URL.");
+  for (const key of ["approved", "published"] as const)
+    if (p[key] !== undefined && typeof p[key] !== "boolean")
+      throw new Error(`Invalid ${key}.`);
+  if (p.imageUrl) {
+    try {
+      const url = new URL(p.imageUrl);
+      if (
+        url.protocol !== "https:" ||
+        !url.hostname ||
+        url.username ||
+        url.password
+      )
+        throw new Error();
+    } catch {
+      throw new Error("Use a valid HTTPS image URL without login details.");
+    }
+  }
   if (
     p.approved &&
     (!p.ingredients?.trim() || !p.directions?.trim() || !p.warnings?.trim())
@@ -294,8 +309,11 @@ export function validateProduct(input: unknown): Product {
   };
 }
 export function validateSettings(input: unknown): StoreSettings {
-  const s = input as StoreSettings;
-  if (!s || typeof s !== "object") throw new Error("Enter store settings.");
+  if (!input || typeof input !== "object")
+    throw new Error("Enter store settings.");
+  const s = { ...(input as StoreSettings) };
+  if (typeof s.checkoutEnabled !== "boolean")
+    throw new Error("Choose whether ordering is enabled.");
   for (const key of ["shippingFee", "freeShippingThreshold"] as const)
     if (!Number.isSafeInteger(s[key]) || s[key] < 0 || s[key] > 100000000)
       throw new Error("Enter valid delivery charges.");
@@ -306,9 +324,11 @@ export function validateSettings(input: unknown): StoreSettings {
     "returnsPolicy",
     "privacyPolicy",
     "termsPolicy",
-  ] as const)
+  ] as const) {
     if (typeof s[key] !== "string" || s[key].length > 15000)
       throw new Error(`Invalid ${key}.`);
+    s[key] = s[key].trim();
+  }
   if (s.supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.supportEmail))
     throw new Error("Enter a valid support email.");
   if (

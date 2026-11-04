@@ -64,7 +64,7 @@ export async function catalog() {
   )
     return products;
   await queue;
-  return (await read()).products;
+  return (await read()).products.filter((p) => p.published !== false);
 }
 export async function settings() {
   requirePreview();
@@ -164,10 +164,21 @@ export async function createOrder(input: {
     };
   });
 }
-export async function updateProduct(input: Product) {
+export async function updateProduct(
+  input: Product & { expectedStock?: number },
+) {
   return transaction((state) => {
     const old = state.products.find((p) => p.id === input.id);
-    const product = validateProduct({ ...old, ...input });
+    if (
+      old &&
+      (!Number.isSafeInteger(input.expectedStock) ||
+        old.stock !== input.expectedStock)
+    )
+      throw new Error(
+        "Product stock changed or this editor is out of date. Refresh the dashboard and reopen the product before saving.",
+      );
+    const { expectedStock, ...values } = input;
+    const product = validateProduct({ ...old, ...values });
     if (
       state.products.some((p) => p.slug === product.slug && p.id !== product.id)
     )
@@ -219,10 +230,17 @@ export async function updateOrder(input: {
     if (!transitions[order.status].includes(input.status))
       throw new Error("That order status change is not available.");
     if (input.status === "Dispatched") {
-      if (!input.carrier?.trim() || !input.trackingNumber?.trim())
+      if (
+        typeof input.carrier !== "string" ||
+        typeof input.trackingNumber !== "string" ||
+        !input.carrier.trim() ||
+        !input.trackingNumber.trim()
+      )
         throw new Error("Enter a courier and tracking number before dispatch.");
-      order.carrier = input.carrier.slice(0, 100);
-      order.trackingNumber = input.trackingNumber.slice(0, 150);
+      if (input.carrier.length > 100 || input.trackingNumber.length > 150)
+        throw new Error("Tracking details are too long.");
+      order.carrier = input.carrier.trim();
+      order.trackingNumber = input.trackingNumber.trim();
     }
     if (input.status === "Cancelled")
       for (const line of order.lines) {
