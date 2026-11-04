@@ -149,6 +149,18 @@ try {
     await delay(250);
   }
   assert.ok(ready, "Production server must start; run npm run build first.");
+  for (const origin of [
+    "https://unrelated.example",
+    base.replace("127.0.0.1", "localhost"),
+    "",
+  ]) {
+    const response = await request("/api/customer", "POST", {}, "", origin);
+    assert.equal(response.status, 403);
+    assert.equal(
+      (await response.json()).error,
+      "This request origin is not allowed.",
+    );
+  }
   assert.equal((await request("/api/admin")).status, 401);
   assert.equal(
     (await request("/api/admin", "PATCH", { type: "settings" })).status,

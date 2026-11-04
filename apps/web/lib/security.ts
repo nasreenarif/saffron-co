@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { createHash } from "node:crypto";
 import { isLocal, siteOrigin, hasDatabase } from "./config";
 import { rpc, supabase } from "./supabase";
+import { allowedRequestOrigin } from "./request-origin";
 export class HttpError extends Error {
   constructor(
     message: string,
@@ -29,7 +30,12 @@ export async function requireStaff() {
 }
 export function checkOrigin(request: Request, required = false) {
   const origin = request.headers.get("origin");
-  if ((required && !origin) || (origin && origin !== siteOrigin()))
+  if (
+    !allowedRequestOrigin(origin, siteOrigin(), {
+      required,
+      localDevelopment: isLocal(),
+    })
+  )
     throw new HttpError("This request origin is not allowed.", 403);
 }
 export async function readJson(request: Request, max = 24000) {

@@ -28,6 +28,12 @@ The owner chose to continue with the current local version. Active development c
 
 Screenshots and browser traces are in ignored `artifacts/`; fictional accounts/orders are confined to ignored local development data. Browser test orders are cancelled to restore stock.
 
+## Local signup origin regression
+
+Account creation from `http://localhost:3100` failed with HTTP 403 when `SITE_URL` was `http://127.0.0.1:3100`. The development origin check now accepts equivalent loopback hosts only when protocol and port match and local development mode is enabled. Production still requires the exact configured origin; unrelated origins and missing origins on customer mutations remain blocked.
+
+Regression coverage includes real browser signup, session persistence, sign-out and sign-in from both local addresses without overriding the browser Origin header. Unit tests cover loopback aliases, unrelated hosts, ports, protocols, malformed origins and production restrictions. The temporary production server test also rejects the alternate loopback hostname for customer signup, even with the demo flag set.
+
 ## Still requires services or business input
 
 Supabase and Resend environment values are not configured locally. Real signup verification, password delivery, transactional inbox delivery and hosted database behavior cannot be certified by these local checks. Configure and test them on staging, including the email retry scheduler, before launch. No live deployment or native-device test was performed in this update. Verified product details, fulfilment and policies remain launch prerequisites described in `DEPLOYMENT.md`.
