@@ -88,7 +88,7 @@ export async function remoteDashboard() {
     supabase<
       { id: string; status: string; event: string; created_at: string }[]
     >(
-      "/rest/v1/notification_jobs?select=id,status,event,created_at&status=neq.sent&order=created_at.desc&limit=100",
+      "/rest/v1/notification_jobs?select=id,status,event,created_at,attempts,last_error,locked_until&status=neq.sent&order=created_at.desc&limit=100",
     ),
   ]);
   return {

@@ -41,7 +41,12 @@ const users = new Map([
     { id: randomUUID(), email: "unverified@example.com", factors: [] },
   ],
 ]);
-function issue(user, aal = "aal1", session_id = randomUUID(), expiresIn = 3600) {
+function issue(
+  user,
+  aal = "aal1",
+  session_id = randomUUID(),
+  expiresIn = 3600,
+) {
   const claims = {
     sub: user.id,
     session_id,
@@ -58,6 +63,7 @@ function issue(user, aal = "aal1", session_id = randomUUID(), expiresIn = 3600) 
   return { access_token: token, user, expires_in: 3600 };
 }
 let staffRoleEnabled = true;
+let databaseHealthy = true;
 let settingsWrites = 0,
   passwordWrites = 0,
   failMail = false,
@@ -177,6 +183,11 @@ const api = http.createServer(async (req, res) => {
         ? [{ user_id: staffId }]
         : [],
     );
+  if (
+    url.pathname === "/rest/v1/store_settings" &&
+    url.searchParams.get("select") === "id"
+  )
+    return databaseHealthy ? reply([{ id: 1 }]) : reply({}, 503);
   if (url.pathname === "/rest/v1/rpc/consume_rate_limit") return reply(true);
   if (url.pathname === "/rest/v1/rpc/save_store_settings") {
     settingsWrites++;
@@ -226,6 +237,8 @@ const child = spawn(
       LAUNCH_APPROVED: "false",
       RESEND_API_KEY: "",
       EMAIL_FROM: "",
+      EMAIL_TEST_RECIPIENT: "",
+      AUTH_EMAIL_READY: "false",
       CRON_SECRET: "test-scheduler-secret",
       ORDER_TRACKING_SECRET: "test-tracking-secret",
     },
@@ -473,6 +486,21 @@ try {
   assert.equal(settingsWrites, 1);
   assert.equal((await request("/api/notifications", "POST")).status, 401);
   assert.equal((await request("/api/notifications")).status, 401);
+  const health = await request("/api/health");
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { status: "ok" });
+  assert.match(health.headers.get("cache-control"), /no-store/);
+  databaseHealthy = false;
+  assert.equal((await request("/api/health")).status, 503);
+  databaseHealthy = true;
+  assert.equal(
+    (
+      await fetch(base + "/api/notifications", {
+        headers: { authorization: "Bearer test-scheduler-secré" },
+      })
+    ).status,
+    401,
+  );
   staffRoleEnabled = false;
   assert.equal(
     (await request("/api/admin", "GET", undefined, cookie)).status,

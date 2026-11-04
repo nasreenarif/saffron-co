@@ -1,6 +1,6 @@
 # Saffron Co. deployment
 
-The code contains a local development adapter and a Supabase production adapter. The free Saffron Co. Supabase project in Mumbai is connected locally, with migrations 0001 through 0005 applied. A sending domain and live website deployment have not been provisioned. Product information and business policies need approval.
+The code contains a local development adapter and a Supabase production adapter. The free Saffron Co. Supabase project in Mumbai is connected locally, with migrations 0001 through 0006 applied. A sending domain and live website deployment have not been provisioned. Product information and business policies need approval.
 
 ## Supabase
 
@@ -15,6 +15,8 @@ The code contains a local development adapter and a Supabase production adapter.
 ## Website hosting
 
 Use a Next.js-compatible Node host. On Vercel import the private repository, use root directory `apps/web`, enable access to files outside that root for the shared package, and install from the workspace root. Build with `npm run build --workspace @saffron/web` from the repository root, or `npm run build` if the host's working directory is `apps/web`. The output directory is Next.js's default. Verify the monorepo detection during the first deployment.
+
+On a conventional Node host, use `npm run start:hosted --workspace @saffron/web` from the repository root and set the provider's `PORT`. This command binds to the host interface; keep the normal local development command on loopback. Verify the chosen hosting plan permits business use.
 
 Set server environment values from `apps/web/.env.example`. Use the exact HTTPS origin for `SITE_URL`. Generate long random `ORDER_TRACKING_SECRET` and `CRON_SECRET` values through the hosting provider's secrets interface. Keep the order-tracking secret stable: changing it invalidates emailed tracking links. Do not put secrets in Git or NEXT_PUBLIC variables.
 
@@ -34,13 +36,13 @@ Confirmation messages include the purchased items, quantities, delivery address,
 
 Resend Free is connected locally for one-recipient testing; see the restricted testing section below. For customer delivery, verify a sending domain. Set `RESEND_API_KEY` and `EMAIL_FROM`. Order changes enqueue durable notification jobs in the same database transaction. Next.js post-response work attempts delivery without making a saved order depend on email success. A provider idempotency key is attached to each job. The dashboard can process pending jobs.
 
-Configure a scheduler to GET `/api/notifications` with `Authorization: Bearer <CRON_SECRET>` periodically. The scheduler itself is not provisioned by this repository. Failed jobs retry up to five attempts, and timed-out processing leases can be recovered. Inspect failed jobs and hosting logs; after exhausting attempts, an operator should investigate before resetting attempts. Do not blindly resend old jobs: provider idempotency retention is limited. Test actual inbox delivery and failure recovery on staging.
+Configure a scheduler to GET `/api/notifications` with `Authorization: Bearer <CRON_SECRET>` periodically. The gated GitHub Actions operations workflow is included. Configure `SAFFRON_SITE_URL` as a repository variable and `SAFFRON_CRON_SECRET` as a repository secret only after deployment; it checks health and processes retries twice hourly. It remains inactive while no URL is configured. GitHub schedules can be delayed and do not replace immediate post-order delivery. Failed jobs retry up to five attempts with delays of 2, 4, 8 and 16 minutes. Expired processing leases can be recovered. A 23-hour retry window avoids resending after the provider's 24-hour idempotency retention. Batch size is three, and stale workers cannot overwrite a newer attempt. Exhausted or expired jobs require manual review. Inspect failed jobs and hosting logs; after exhausting attempts, an operator should investigate before resetting attempts. Do not blindly resend old jobs: provider idempotency retention is limited. Test actual inbox delivery and failure recovery on staging.
 
 ## Launch approval
 
 In the dashboard, replace concept imagery and product descriptions as needed. Enter supplier-verified ingredients, directions and precautions, then approve each sellable product. Hidden products cannot be ordered. Configure support contacts, delivery areas/timeframes, fees, returns, privacy and purchase terms. Pakistan is the only enabled delivery country initially; additional country rules are present but must be reviewed before enabling them. Check the actual policies with the business owner; the app does not generate legal promises.
 
-Enable the dashboard's ordering setting and set `LAUNCH_APPROVED=true` only when services and fulfilment are ready. Production orders require both gates and approved product details. Cash on delivery is the implemented method. Online payment collection is not implemented; it needs an approved merchant account and tested, signed callbacks. Courier labels/bookings are handled outside the app; staff enter courier and tracking numbers.
+Enable the dashboard's ordering setting and set `AUTH_EMAIL_READY=true` after real signup/recovery delivery tests, and set `LAUNCH_APPROVED=true` only when services and fulfilment are ready. Production orders require both gates and approved product details. Cash on delivery is the implemented method. Online payment collection is not implemented; it needs an approved merchant account and tested, signed callbacks. Courier labels/bookings are handled outside the app; staff enter courier and tracking numbers.
 
 Before launch, test a complete order, duplicate submission, insufficient stock, cancellation, dispatch, customer tracking and notifications on the deployed staging environment. Test two simultaneous buyers against the same last stock unit on hosted PostgreSQL. Test unauthenticated/non-staff admin requests, backups and restoration. PGlite tests exercise SQL behavior but do not substitute for hosted concurrency and RLS integration testing.
 
@@ -66,3 +68,5 @@ The test sender and any configured test-recipient restriction prevent public che
 Authentication is configured separately in Supabase; this script does not alter its SMTP or verification/MFA settings. Before configuring Resend SMTP, validate delivery to the same account email. The documented SMTP settings are host `smtp.resend.com`, port `465`, username `resend`, password the sending API key, sender `onboarding@resend.dev`. Without a verified domain, customer addresses other than the Resend account email are unsupported. Do not disable email confirmation or MFA to work around that restriction.
 
 After buying a domain, verify it in Resend, change `EMAIL_FROM` to the verified sender, clear `EMAIL_TEST_RECIPIENT`, update Supabase SMTP, and test real delivery before enabling public signup/checkout. The Resend Free transactional plan currently permits 3,000 emails per month, at most 100 per day; authentication and order messages from the same Resend account share its allowance. See [Resend test-domain restrictions](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain), [SMTP setup](https://resend.com/docs/send-with-supabase-smtp), and [pricing](https://resend.com/pricing).
+
+See [website operations](docs/website-operations.md) for backup preparation, monitoring and recovery. Backup tooling is tested with fictional data; a real database export and restore drill remain pending the direct database credentials.

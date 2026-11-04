@@ -56,6 +56,7 @@ async function workspace(page: Page, mode = "production") {
     patchStatus: 200,
     queueStatus: 200,
     queueFailed: 0,
+    queueDeferred: 0,
     logoutStatus: 200,
     patches: [] as any[],
   };
@@ -113,7 +114,11 @@ async function workspace(page: Page, mode = "production") {
       status: control.queueStatus,
       json:
         control.queueStatus === 200
-          ? { sent: 1, failed: control.queueFailed }
+          ? {
+              sent: 1,
+              failed: control.queueFailed,
+              deferred: control.queueDeferred,
+            }
           : { error: "Email service unavailable." },
     }),
   );
@@ -381,7 +386,9 @@ test("queue failures are errors, and retry reports successful delivery separatel
   await expect(success(page)).toHaveCount(0);
   control.queueStatus = 200;
   await page.getByRole("button", { name: "Process pending emails" }).click();
-  await expect(success(page)).toHaveText("Emails sent: 1; failed: 0");
+  await expect(success(page)).toHaveText(
+    "Emails sent: 1; failed: 0; awaiting confirmation: 0",
+  );
   await expect(alert(page)).toHaveCount(0);
 });
 
@@ -431,8 +438,10 @@ test("partially failed email batches display a retry warning", async ({
   control.queueFailed = 2;
   await page.goto("/admin");
   await page.getByRole("button", { name: "Process pending emails" }).click();
-  await expect(success(page)).toHaveText("Emails sent: 1; failed: 2");
-  await expect(alert(page)).toContainText("2 email(s) could not be sent");
+  await expect(success(page)).toHaveText(
+    "Emails sent: 1; failed: 2; awaiting confirmation: 0",
+  );
+  await expect(alert(page)).toContainText("2 email(s) failed");
 });
 
 test("in-flight product saves lock navigation and editor controls", async ({
@@ -492,4 +501,45 @@ test("development workspace signs out and remains usable on mobile", async ({
   });
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test("deferred acknowledgements warn the operator without claiming success", async ({
+  page,
+}) => {
+  const { control } = await workspace(page);
+  control.queueDeferred = 1;
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Process pending emails" }).click();
+  await expect(success(page)).toContainText("awaiting confirmation: 1");
+  await expect(alert(page)).toContainText("1 await delivery confirmation");
+});
+test("real dashboard exposes missing launch inputs on desktop and mobile", async ({
+  page,
+}) => {
+  await signInStaff(page.request);
+  await page.goto("/admin");
+  await expect(
+    page.getByRole("heading", { name: "Launch readiness" }),
+  ).toBeVisible();
+  await expect(page.locator(".readiness-list li")).toHaveCount(9);
+  await expect(
+    page.getByText("Action needed · Live website", { exact: true }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: "artifacts/website-readiness-desktop.png",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    page.getByText("Action needed · Live website", { exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: "artifacts/website-readiness-mobile.png",
+    fullPage: true,
+  });
 });

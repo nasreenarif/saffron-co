@@ -1,3 +1,5 @@
+import { launchReadiness } from "@/lib/launch-readiness";
+export const maxDuration = 180;
 import {
   dashboard,
   updateProduct,
@@ -17,9 +19,21 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     await requireStaff();
-    return Response.json(await dashboard(), {
-      headers: { "Cache-Control": "no-store" },
-    });
+    const data = await dashboard();
+    return Response.json(
+      {
+        ...data,
+        readiness: launchReadiness(
+          data.products,
+          data.settings,
+          process.env,
+          data.mode === "development",
+        ),
+      },
+      {
+        headers: { "Cache-Control": "no-store" },
+      },
+    );
   } catch (e) {
     return errorResponse(e);
   }

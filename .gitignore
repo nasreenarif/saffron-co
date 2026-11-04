@@ -12,3 +12,9 @@ artifacts/
 test-results/
 playwright-report/
 .DS_Store
+
+# Encrypted database exports and incomplete backup streams
+backups/
+*.scbackup
+*.scbackup.partial
+*.dump

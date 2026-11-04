@@ -1,3 +1,4 @@
+import { launchConfigured } from "@/lib/config";
 import type { Metadata } from "next";
 import "./globals.css";
 import { ShopProvider } from "@/components/shop-context";
@@ -9,8 +10,8 @@ export const metadata: Metadata = {
   description:
     "Discover Saffron Co. Face washes and serums for your everyday ritual.",
   robots: {
-    index: process.env.LAUNCH_APPROVED === "true",
-    follow: process.env.LAUNCH_APPROVED === "true",
+    index: launchConfigured(),
+    follow: launchConfigured(),
   },
 };
 export default function RootLayout({

@@ -2,55 +2,58 @@ import "server-only";
 import { readEmailConfig } from "./email-settings";
 import { rpc, supabase } from "./supabase";
 import { siteOrigin, isLocal } from "./config";
-import { createHmac } from "node:crypto";
-import { deliverOrderEmail, type EmailOrder } from "./order-email";
+import {
+  processNotificationJobs,
+  type NotificationJob,
+} from "./notification-worker";
+import type { EmailOrder } from "./order-email";
 export async function sendNotifications() {
   if (isLocal())
     return {
       sent: 0,
       failed: 0,
+      deferred: 0,
       message: "Email delivery is disabled in development.",
     };
-  const emailConfig = readEmailConfig();
-  const jobs = await rpc<{ id: string; order_id: string; event: string }[]>(
-    "claim_notifications",
-    {},
-  );
-  let sent = 0,
-    failed = 0;
-  for (const job of jobs) {
-    try {
-      const rows = await supabase<
-        (EmailOrder & {
-          idempotency_key: string;
-        })[]
-      >(
-        `/rest/v1/orders?id=eq.${job.order_id}&select=reference,idempotency_key,delivery,subtotal_minor,shipping_minor,total_minor,carrier,tracking_number,order_items(product_name,quantity,unit_price_minor)`,
+  const config = readEmailConfig();
+  const trackingSecret = process.env.ORDER_TRACKING_SECRET;
+  if (!trackingSecret)
+    throw new Error("Configure order tracking before processing email.");
+  const jobs = await rpc<NotificationJob[]>("claim_notifications", {
+    p_recipient: config.testRecipient || null,
+  });
+  const result = await processNotificationJobs({
+    config,
+    jobs,
+    trackingSecret,
+    origin: siteOrigin(),
+    loadOrder: async (id) => {
+      const rows = await supabase<(EmailOrder & { idempotency_key: string })[]>(
+        "/rest/v1/orders?id=eq." +
+          encodeURIComponent(id) +
+          "&select=reference,idempotency_key,delivery,subtotal_minor,shipping_minor,total_minor,carrier,tracking_number,order_items(product_name,quantity,unit_price_minor)",
       );
-      const order = rows[0];
-      if (!order) throw new Error("Order missing.");
-      const key = createHmac("sha256", process.env.ORDER_TRACKING_SECRET!)
-        .update(order.idempotency_key)
-        .digest("hex");
-      const link = `${siteOrigin()}/track#${order.reference}:${key}`;
-      await deliverOrderEmail(emailConfig, {
-        id: job.id,
-        event: job.event,
-        order,
-        trackingUrl: link,
-      });
-      await supabase(`/rest/v1/notification_jobs?id=eq.${job.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ status: "sent", locked_until: null }),
-      });
-      sent++;
-    } catch {
-      failed++;
-      await supabase(`/rest/v1/notification_jobs?id=eq.${job.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ status: "failed", locked_until: null }),
-      }).catch(() => {});
-    }
-  }
-  return { sent, failed };
+      if (!rows[0]) throw new Error("Order missing.");
+      return rows[0];
+    },
+    complete: async (job, result) => {
+      const rows = await supabase<{ id: string }[]>(
+        "/rest/v1/notification_jobs?id=eq." +
+          encodeURIComponent(job.id) +
+          "&status=eq.processing&attempts=eq." +
+          job.attempts +
+          "&select=id",
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify(result),
+        },
+      );
+      return rows.length === 1;
+    },
+  });
+  const attention = await supabase<{ id: string }[]>(
+    "/rest/v1/notification_jobs?select=id&status=eq.failed&or=(attempts.gte.5,last_error.eq.retry_window_expired)&limit=1",
+  );
+  return { ...result, needsReview: attention.length > 0 };
 }

@@ -66,3 +66,10 @@ Connected the owner's Resend Free account using a key restricted to Sending acce
 The real browser submission revealed that `Referrer-Policy: no-referrer` turns the form navigation's Origin into null. Changed it to `same-origin` while retaining exact Origin and Host checks, a random one-use route, no-store responses and CSP. Verified a browser submission with an invalid key reaches validation without sending mail, then successfully submitted the approved key. Resend accepted one clearly marked fictional order preview and its dashboard reports Sent and Delivered on November 4 at 10:40 AM America/New_York. This confirms provider-reported delivery, not inbox placement or the user opening the email. No order, payment or stock changes were created.
 
 The setup receipt and provider message ID remain in ignored `artifacts/resend-test.json`. The live website's catalog endpoint remains available. Public email delivery and Resend-based authentication emails require a verified domain (or a matching test account address); verification and mandatory staff MFA were not disabled. No paid plan or pay-as-you-go option was enabled.
+
+
+## Website reliability work (November 4, 2026)
+
+Implemented the launch checklist, private-page indexing headers, pre-launch sitemap gate, database health endpoint, protected scheduled-operations runner, encrypted backup/recovery tooling and active GitHub CI. Applied migration 0006 to the connected Supabase project and verified its schema plus the empty queue worker against the local website without sending email or placing orders.
+
+Local validation: 28 commerce/email/operations/backup tests, 7 admin-store tests, 6 local-staff tests, all six migrations and notification retry/lease/recipient-isolation checks in PGlite, the production build, production route authentication/health tests and 33 isolated browser scenarios. Production website dependency audit reports zero advisories. These are bounded scenario checks; hosted concurrency and a full database restore still require deployment/credentials.

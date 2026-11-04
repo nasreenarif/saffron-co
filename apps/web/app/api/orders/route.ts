@@ -1,3 +1,4 @@
+export const maxDuration = 180;
 import { createOrder } from "@/lib/store";
 import { customerUser } from "@/lib/customer-accounts";
 import { after } from "next/server";

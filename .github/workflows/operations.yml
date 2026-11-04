@@ -1,0 +1,24 @@
+name: Hosted website checks and email retries
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17,47 * * * *"
+permissions:
+  contents: read
+concurrency:
+  group: website-operations
+  cancel-in-progress: false
+jobs:
+  check:
+    if: vars.SAFFRON_SITE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
+      - run: node scripts/check-site.mjs
+        env:
+          SAFFRON_SITE_URL: ${{ vars.SAFFRON_SITE_URL }}
+          CRON_SECRET: ${{ secrets.SAFFRON_CRON_SECRET }}

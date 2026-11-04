@@ -16,7 +16,14 @@ type DashboardData = {
   settings: StoreSettings;
   mode: string;
   launchConfigured: boolean;
-  notifications: { id: string; status: string; event: string }[];
+  readiness?: { id: string; label: string; ready: boolean; detail: string }[];
+  notifications: {
+    id: string;
+    status: string;
+    event: string;
+    attempts?: number;
+    last_error?: string;
+  }[];
 };
 export function Dashboard() {
   const [data, setData] = useState<DashboardData | null>(null),
@@ -264,30 +271,32 @@ export function Dashboard() {
             {tab === "Overview" && (
               <section className="admin-panel">
                 <h2>Launch readiness</h2>
-                <ul>
-                  <li>
-                    Database:{" "}
-                    {data.mode === "development"
-                      ? "Local storage · production connection needed"
-                      : "Connected"}
-                  </li>
-                  <li>
-                    Production services:{" "}
-                    {data.launchConfigured
-                      ? "Configured"
-                      : "Awaiting environment configuration"}
-                  </li>
-                  <li>
-                    Checkout setting:{" "}
-                    {data.settings.checkoutEnabled ? "Enabled" : "Closed"}
-                  </li>
-                  <li>
-                    Verified products:{" "}
-                    {data.products.filter((p) => p.approved).length} of{" "}
-                    {data.products.length}
-                  </li>
-                  <li>Emails awaiting delivery: {data.notifications.length}</li>
-                </ul>
+                {data.readiness && (
+                  <ul className="readiness-list">
+                    {data.readiness.map((check) => (
+                      <li key={check.id}>
+                        <strong>
+                          {check.ready ? "Ready" : "Action needed"} ·{" "}
+                          {check.label}
+                        </strong>
+                        <p>{check.detail}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {data.notifications.some(
+                  (job) =>
+                    (job.attempts || 0) >= 5 ||
+                    job.last_error === "retry_window_expired",
+                ) && (
+                  <p role="alert">
+                    Some emails need manual review. Automatic retries have
+                    stopped to prevent duplicate messages. Check the email
+                    delivery log before resending.
+                  </p>
+                )}
+                <p>Emails awaiting delivery: {data.notifications.length}</p>
+
                 <p>
                   Products need verified ingredients, directions and precautions
                   before approval. Production checkout also requires completed
@@ -316,12 +325,12 @@ export function Dashboard() {
                         );
                       setMessage(
                         body.message ||
-                          `Emails sent: ${body.sent}; failed: ${body.failed}`,
+                          `Emails sent: ${body.sent}; failed: ${body.failed}; awaiting confirmation: ${body.deferred || 0}`,
                       );
                       await load();
-                      if (body.failed > 0)
+                      if (body.failed > 0 || body.deferred > 0)
                         setFailure(
-                          `${body.failed} email(s) could not be sent. Review the email service and retry the queue.`,
+                          `${body.failed} email(s) failed; ${body.deferred || 0} await delivery confirmation. Automatic retries use a delay. Review the delivery log before manually resending.`,
                         );
                     } catch (e) {
                       setFailure(

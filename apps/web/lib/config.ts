@@ -1,3 +1,4 @@
+import { publicSiteOrigin } from "./launch-readiness.ts";
 import { emailReadyForLaunch } from "./email-settings.ts";
 
 export const isLocal = () =>
@@ -17,6 +18,8 @@ export function launchConfigured() {
     hasDatabase() &&
     process.env.LAUNCH_APPROVED === "true" &&
     !!process.env.ORDER_TRACKING_SECRET &&
-    emailReadyForLaunch()
+    emailReadyForLaunch() &&
+    !!publicSiteOrigin(process.env.SITE_URL) &&
+    process.env.AUTH_EMAIL_READY === "true"
   );
 }

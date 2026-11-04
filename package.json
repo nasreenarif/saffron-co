@@ -12,12 +12,14 @@
     "build": "npm run build --workspace @saffron/web",
     "mobile": "npm run start --workspace @saffron/mobile",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "node --experimental-strip-types --test packages/core/commerce.test.ts scripts/test-email.mjs scripts/test-origin.mjs",
+    "test": "node --experimental-strip-types --test packages/core/commerce.test.ts scripts/test-email.mjs scripts/test-origin.mjs scripts/test-operations.mjs scripts/test-backup.mjs",
     "test:browser": "node --experimental-strip-types scripts/test-browser.mjs",
     "test:staff": "node --experimental-strip-types --test scripts/test-local-staff.mjs",
     "test:admin": "node --experimental-strip-types --test scripts/test-admin-local.mjs",
     "test:admin:production": "node scripts/test-admin-production.mjs",
-    "setup:email": "node --experimental-strip-types scripts/setup-resend.mjs"
+    "setup:email": "node --experimental-strip-types scripts/setup-resend.mjs",
+    "backup:database": "node --env-file-if-exists=.env.backup.local scripts/backup-database.mjs backup",
+    "backup:verify": "node --env-file-if-exists=.env.backup.local scripts/backup-database.mjs verify"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",

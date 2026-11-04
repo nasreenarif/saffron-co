@@ -15,6 +15,7 @@ for (const file of [
   "0003_customer_accounts.sql",
   "0004_admin_write_guards.sql",
   "0005_verified_sessions_and_mfa.sql",
+  "0006_notification_reliability.sql",
 ])
   await db.exec(
     (await readFile("supabase/migrations/" + file, "utf8")).replace(
@@ -289,6 +290,78 @@ await db.exec(
   "update app_sessions set revoked_at=null, expires_at=now()-interval '1 second'",
 );
 assert.equal(await active(), false);
+// Notification leases, backoff, test-recipient isolation and retry expiry.
+assert.equal(
+  (
+    await db.query(
+      "select has_function_privilege('authenticated','public.claim_notifications(text)','execute') as ok",
+    )
+  ).rows[0].ok,
+  false,
+);
+await db.exec("update notification_jobs set status='sent', locked_until=null");
+const retryId = jobs[0].id;
+await db.query(
+  "update notification_jobs set status='failed',attempts=1,first_attempt_at=now(),locked_until=now()+interval '2 minutes' where id=$1",
+  [retryId],
+);
+assert.equal(
+  (await db.query("select * from claim_notifications()")).rows.length,
+  0,
+);
+await db.query(
+  "update notification_jobs set locked_until=now()-interval '1 second' where id=$1",
+  [retryId],
+);
+assert.equal(
+  (
+    await db.query(
+      "select * from claim_notifications('someone-else@example.com')",
+    )
+  ).rows.length,
+  0,
+);
+const retry = (await db.query("select * from claim_notifications()")).rows;
+assert.equal(retry.length, 1);
+assert.equal(retry[0].attempts, 2);
+const stale = await db.query(
+  "update notification_jobs set status='sent' where id=$1 and status='processing' and attempts=1 returning id",
+  [retryId],
+);
+assert.equal(stale.rows.length, 0);
+await db.query(
+  "update notification_jobs set attempts=5,locked_until=now()-interval '1 second' where id=$1",
+  [retryId],
+);
+assert.equal(
+  (await db.query("select * from claim_notifications()")).rows.length,
+  0,
+);
+assert.equal(
+  (
+    await db.query(
+      "select status,last_error from notification_jobs where id=$1",
+      [retryId],
+    )
+  ).rows[0].last_error,
+  "attempts_exhausted",
+);
+await db.query(
+  "update notification_jobs set attempts=2,first_attempt_at=now()-interval '24 hours',locked_until=null where id=$1",
+  [retryId],
+);
+assert.equal(
+  (await db.query("select * from claim_notifications()")).rows.length,
+  0,
+);
+assert.equal(
+  (
+    await db.query("select last_error from notification_jobs where id=$1", [
+      retryId,
+    ])
+  ).rows[0].last_error,
+  "retry_window_expired",
+);
 await db.close();
 console.log(
   "PASS: production schema, atomic orders, idempotency, stock restoration, product updates, approval gate, restricted RPC grants, and exclusive notification claims.",

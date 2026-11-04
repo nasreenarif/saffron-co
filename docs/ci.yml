@@ -1,22 +1,2 @@
-name: Saffron Co checks
-on: [push, pull_request]
-permissions:
-  contents: read
-jobs:
-  verify:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.19.0
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run test:admin
-      - run: npm run test:staff
-      - run: node scripts/test-database.mjs
-      - run: npm run typecheck
-      - run: npm run build
-      - run: npm run test:admin:production
-      - run: npm run export:android --workspace @saffron/mobile
+# The active workflow is ../.github/workflows/ci.yml.
+# Edit that file instead of maintaining a second copy.

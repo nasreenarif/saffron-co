@@ -31,10 +31,17 @@ export default defineConfig({
       SUPABASE_SERVICE_ROLE_KEY: "",
       RESEND_API_KEY: "",
       EMAIL_FROM: "",
+      EMAIL_TEST_RECIPIENT: "",
+      AUTH_EMAIL_READY: "false",
       LAUNCH_APPROVED: "false",
     },
   },
   projects: [
-    { name: "edge", use: { ...devices["Desktop Edge"], channel: "msedge" } },
+    process.env.CI
+      ? { name: "chromium", use: { ...devices["Desktop Chrome"] } }
+      : {
+          name: "edge",
+          use: { ...devices["Desktop Edge"], channel: "msedge" },
+        },
   ],
 });

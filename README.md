@@ -39,7 +39,7 @@ Supabase's default email service only sends to project-team email addresses and 
 
 ## Production setup
 
-Follow [DEPLOYMENT.md](DEPLOYMENT.md). The free Supabase project `saffron-co` (Mumbai) is provisioned and connected to this checkout through ignored server environment values. Hosting, a verified sending domain, transactional email, scheduler and monitoring remain unconfigured. Apply all numbered migrations and optionally the starter seed. Set server secrets through the provider's environment controls.
+Follow [DEPLOYMENT.md](DEPLOYMENT.md). The free Supabase project `saffron-co` (Mumbai) is provisioned and connected to this checkout through ignored server environment values. Public hosting and a verified sending domain remain unconfigured. Resend testing is connected. Health checks, bounded email retries and a deployment-gated operations workflow are implemented; activate the workflow only after hosting is configured. Apply all numbered migrations and optionally the starter seed. Set server secrets through the provider's environment controls.
 
 Products start unapproved, with no ingredient text. The owner must enter supplier-verified information. Production ordering requires configured services, completed support/delivery/policies, the dashboard ordering switch, and `LAUNCH_APPROVED=true`.
 
@@ -53,11 +53,11 @@ The app shares the catalog, validation, price rules and checkout API. Cart conte
 
 ## Validation
 
-- `npm test`: fifteen commerce/validation, transactional email and request-origin checks, including admin input validation, escaped HTML, order totals, private tracking, provider retry idempotency and development-only loopback aliases. The email tests use a fake transport and do not send mail.
+- `npm test`: 28 commerce/validation, backup, operations, transactional email and request-origin checks, including admin input validation, escaped HTML, order totals, private tracking, provider retry idempotency and development-only loopback aliases. The email tests use a fake transport and do not send mail.
 - `npm run test:admin`: seven admin storage scenarios in an isolated temporary directory. Covers visibility, edits, stale inventory, validation, order transitions, cancellation and settings without changing your store data.
 - `npm run test:staff`: six isolated local staff scenarios covering setup validation, hashed credentials, forged/wrong tokens, expiry, logout replay, owner reset and concurrent sessions.
 - `npm run test:admin:production`: after `npm run build`, starts a temporary production server and loopback fake Supabase service to check real route authentication/authorization, cookie flags, origin protection, validation and logout. Does not contact hosted services.
-- `npm run test:browser`: starts its own loopback test server on port 3111 with temporary data, random staff credentials and an isolated Microsoft Edge session. Its 31 account, checkout and admin scenarios include real admin authentication, customer/staff isolation, protected mutations, logout replay, signup/sign-in from both loopback hostnames, address persistence, country rules and checkout. Customer order cleanup uses a separate authenticated staff API session. Temporary accounts/orders are removed after the run; screenshots/traces remain Git-ignored. The user's running store is not modified.
+- `npm run test:browser`: starts its own loopback test server on port 3111 with temporary data, random staff credentials and an isolated Microsoft Edge session. Its 33 account, checkout and admin scenarios include real admin authentication, customer/staff isolation, protected mutations, logout replay, signup/sign-in from both loopback hostnames, address persistence, country rules and checkout. Customer order cleanup uses a separate authenticated staff API session. Temporary accounts/orders are removed after the run; screenshots/traces remain Git-ignored. The user's running store is not modified.
 - The browser suite also contains fourteen admin scenarios with isolated response fixtures, including product/settings/order forms, failed loads/saves, revoked access, unsaved edits, email failures, sign-out and mobile layout. See [admin validation](docs/admin-validation.md) for the boundaries of these checks.
 - `node scripts/test-database.mjs`: migrations and seed in an isolated PGlite PostgreSQL engine; order totals, duplicate retries, stock rollback/restoration, product writes, approval checks, restricted RPC grants and notification claims.
 - `node scripts/test-preview.mjs` and `node scripts/test-customers.mjs`: optional running local API integration checks. Require `TEST_STAFF_COOKIE` for authorized order inspection/cleanup; set `TEST_BASE_URL` for the intended local instance. Prefer the isolated browser suite for routine validation.
@@ -76,8 +76,11 @@ The website was updated to Next.js 16.4.5 on November 3, 2026. `npm audit --omit
 - `packages/core`: shared commerce models, validation and PKR calculations (integer paisa)
 - `supabase`: schema, transaction functions and unapproved starter catalog
 - `scripts`: validation and seed generation
-- `docs/ci.yml`: GitHub Actions workflow template; enable with appropriate repository workflow permissions
+- `.github/workflows/ci.yml`: active website checks on main pushes and pull requests
+- `.github/workflows/operations.yml`: health checks and email retries; inactive until the hosted URL and cron secret are configured
 
 Customer data, credentials, build artifacts and local orders are excluded from Git.
 
 For an explicit live authentication check, set `SAFFRON_LIVE_TEST=true` and run `node scripts/test-live-supabase.mjs`. It targets the configured Saffron Co. project, creates a disposable user, generates links without sending mail, verifies real database/auth/MFA behavior and removes that specific user in `finally`. Never run against another project without reviewing the guard. `node scripts/connect-supabase.mjs` opens a one-use loopback setup form for this project; it validates keys before writing ignored `.env.local`, and is not part of the deployed app.
+
+Website operations, encrypted backups and the remaining release checks are documented in [docs/website-operations.md](docs/website-operations.md). Migration `0006_notification_reliability.sql` is applied to the connected project.
