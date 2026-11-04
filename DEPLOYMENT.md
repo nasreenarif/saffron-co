@@ -32,7 +32,7 @@ When a domain is available, configure custom SMTP in Supabase for authentication
 
 Confirmation messages include the purchased items, quantities, delivery address, delivery fee, total, cash-on-delivery instructions and a private tracking link in HTML and plain text. The local development adapter never sends mail. `npm test` verifies email content and provider requests with a fake transport; real inbox delivery still requires the setup below and a staging test.
 
-Create an email delivery account (Resend adapter included) and verify the sending domain. Set `RESEND_API_KEY` and `EMAIL_FROM`. Order changes enqueue durable notification jobs in the same database transaction. Next.js post-response work attempts delivery without making a saved order depend on email success. A provider idempotency key is attached to each job. The dashboard can process pending jobs.
+Resend Free is connected locally for one-recipient testing; see the restricted testing section below. For customer delivery, verify a sending domain. Set `RESEND_API_KEY` and `EMAIL_FROM`. Order changes enqueue durable notification jobs in the same database transaction. Next.js post-response work attempts delivery without making a saved order depend on email success. A provider idempotency key is attached to each job. The dashboard can process pending jobs.
 
 Configure a scheduler to GET `/api/notifications` with `Authorization: Bearer <CRON_SECRET>` periodically. The scheduler itself is not provisioned by this repository. Failed jobs retry up to five attempts, and timed-out processing leases can be recovered. Inspect failed jobs and hosting logs; after exhausting attempts, an operator should investigate before resetting attempts. Do not blindly resend old jobs: provider idempotency retention is limited. Test actual inbox delivery and failure recovery on staging.
 
@@ -50,7 +50,7 @@ Set `EXPO_PUBLIC_API_URL` to the deployed HTTPS website origin; this URL is publ
 
 ## Outstanding release dependencies
 
-- Hosting, sending domain, scheduler and monitoring must be configured and tested. Supabase is connected; the owner email is verified, its owner role is assigned, and its TOTP authenticator is verified. The owner has confirmed successful dashboard access. Broader inbox delivery still requires a verified sender.
+- Hosting, sending domain, scheduler and monitoring must be configured and tested. Supabase is connected; the owner email is verified, its owner role is assigned, and its TOTP authenticator is verified. The owner has confirmed successful dashboard access. A Resend order-email preview was delivered to the configured test recipient. Broader inbox delivery still requires a verified sender.
 - Actual products, supplier labels, delivery process, contact details and policies remain business inputs.
 - Review the mobile toolchain's dependency advisories before distributing native builds; do not force a major Expo downgrade as an automated fix.
 - No online payment provider, automatic courier booking, live backup service or app-store release has been activated.

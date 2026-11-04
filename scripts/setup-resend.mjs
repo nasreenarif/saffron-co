@@ -24,7 +24,9 @@ const success = page(
 );
 const server = http.createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  res.setHeader("Referrer-Policy", "no-referrer");
+  // Keep same-origin form POSTs identifiable. no-referrer makes navigation
+  // submissions send Origin: null, which the CSRF check correctly rejects.
+  res.setHeader("Referrer-Policy", "same-origin");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader(
     "Content-Security-Policy",

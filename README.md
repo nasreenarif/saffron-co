@@ -35,7 +35,7 @@ The default Supabase confirmation email uses a link. Signup links return to `/ac
 
 Admins must enroll an authenticator at first sign-in. Customer MFA is optional under Account security. An MFA-pending or recovery session cannot read protected account data or enter the dashboard. HTTP-only sessions expire after at most one hour; application session revocation prevents logout replay. Staff cannot remove their last authenticator through the application. Recovery after losing an authenticator requires an owner-verified support process; do not simply remove MFA on an unverified request.
 
-Supabase's default email service only sends to project-team email addresses and has a low rate limit. The current free project requires custom SMTP to edit templates. This setup is for limited testing until a sending domain/provider is configured. Order emails use the separate Resend integration and are not configured yet.
+Supabase's default email service only sends to project-team email addresses and has a low rate limit. The current free project requires custom SMTP to edit templates. This setup is for limited testing until a sending domain/provider is configured. Order emails use the separate Resend integration. Local Resend Free testing is connected with a Sending-access key and restricted to the Resend account email; a preview has a confirmed Delivered provider event. Supabase authentication email remains on its default service because the owner email differs from the Resend test recipient.
 
 ## Production setup
 
