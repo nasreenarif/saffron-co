@@ -16,7 +16,8 @@
     "test:browser": "node --experimental-strip-types scripts/test-browser.mjs",
     "test:staff": "node --experimental-strip-types --test scripts/test-local-staff.mjs",
     "test:admin": "node --experimental-strip-types --test scripts/test-admin-local.mjs",
-    "test:admin:production": "node scripts/test-admin-production.mjs"
+    "test:admin:production": "node scripts/test-admin-production.mjs",
+    "setup:email": "node --experimental-strip-types scripts/setup-resend.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",

@@ -54,3 +54,15 @@ Set `EXPO_PUBLIC_API_URL` to the deployed HTTPS website origin; this URL is publ
 - Actual products, supplier labels, delivery process, contact details and policies remain business inputs.
 - Review the mobile toolchain's dependency advisories before distributing native builds; do not force a major Expo downgrade as an automated fix.
 - No online payment provider, automatic courier booking, live backup service or app-store release has been activated.
+
+## Resend testing without a domain
+
+Run `npm run setup:email` and open the private loopback URL printed by the script. Use a Resend Free account and a Sending access API key. Enter the exact Resend account email in the local form, not in chat. The form sends one explicitly marked fictional order preview using the real email template and Resend API, then writes the key to ignored `apps/web/.env.local` only after Resend accepts the message. It retains the first ignored `.env.local.pre-resend` backup. The form is single-use and expires after 30 minutes. No real order, payment or stock change is created.
+
+Configuration uses `EMAIL_FROM=Saffron Co. <onboarding@resend.dev>` and `EMAIL_TEST_RECIPIENT=<Resend account email>`. The adapter blocks other order recipients before calling Resend; it never redirects private customer messages to the test mailbox. Invalid configuration is rejected before claiming queue jobs. A queued job for a different recipient will fail without sending, so do not run a real customer queue in test mode. The local JSON development adapter still sends no mail.
+
+The test sender and any configured test-recipient restriction prevent public checkout even if `LAUNCH_APPROVED` is accidentally enabled. Keep launch approval false. Provider acceptance is not proof of inbox delivery: check Resend's delivery event and the recipient's inbox/spam folder. The local receipt in ignored `artifacts/resend-test.json` contains the provider ID, recipient and acceptance time, never the API key. Order links point to the configured local site until deployment.
+
+Authentication is configured separately in Supabase; this script does not alter its SMTP or verification/MFA settings. Before configuring Resend SMTP, validate delivery to the same account email. The documented SMTP settings are host `smtp.resend.com`, port `465`, username `resend`, password the sending API key, sender `onboarding@resend.dev`. Without a verified domain, customer addresses other than the Resend account email are unsupported. Do not disable email confirmation or MFA to work around that restriction.
+
+After buying a domain, verify it in Resend, change `EMAIL_FROM` to the verified sender, clear `EMAIL_TEST_RECIPIENT`, update Supabase SMTP, and test real delivery before enabling public signup/checkout. The Resend Free transactional plan currently permits 3,000 emails per month, at most 100 per day; authentication and order messages from the same Resend account share its allowance. See [Resend test-domain restrictions](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain), [SMTP setup](https://resend.com/docs/send-with-supabase-smtp), and [pricing](https://resend.com/pricing).

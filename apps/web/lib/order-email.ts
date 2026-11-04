@@ -1,4 +1,5 @@
 import { addressRules, money, type Customer } from "@saffron/core";
+import { assertEmailRecipient, type EmailConfig } from "./email-settings.ts";
 
 export type EmailOrder = {
   reference: string;
@@ -91,10 +92,30 @@ export function orderEmail(
 
 // The transport argument lets tests exercise requests without sending customer mail.
 export async function deliverOrderEmail(
-  config: { apiKey: string; from: string },
-  job: { id: string; event: string; order: EmailOrder; trackingUrl: string },
+  config: EmailConfig,
+  job: {
+    id: string;
+    event: string;
+    order: EmailOrder;
+    trackingUrl: string;
+    preview?: boolean;
+  },
   transport: typeof fetch = fetch,
 ) {
+  assertEmailRecipient(config, job.order.delivery.email);
+  const message = orderEmail(job.order, job.event, job.trackingUrl);
+  if (job.preview) {
+    message.subject = "[Email test] Saffron Co. order confirmation preview";
+    const notice =
+      "EMAIL TEST — No order was placed. The products, prices and address below are fictional. No payment or delivery is due.";
+    message.text = notice + "\n\n" + message.text;
+    message.html = message.html.replace(
+      /(<body[^>]*>)/,
+      '$1<p style="padding:16px;background:#fff0c2;color:#393b2e;font-family:Arial,sans-serif">' +
+        notice +
+        "</p>",
+    );
+  }
   const response = await transport("https://api.resend.com/emails", {
     method: "POST",
     signal: AbortSignal.timeout(12000),
@@ -106,8 +127,11 @@ export async function deliverOrderEmail(
     body: JSON.stringify({
       from: config.from,
       to: [job.order.delivery.email],
-      ...orderEmail(job.order, job.event, job.trackingUrl),
+      ...message,
     }),
   });
-  if (!response.ok) throw new Error("Email service unavailable.");
+  if (!response.ok)
+    throw new Error(`Email service unavailable (HTTP ${response.status}).`);
+  const result = await response.json().catch(() => ({}));
+  return typeof result.id === "string" ? result.id : undefined;
 }

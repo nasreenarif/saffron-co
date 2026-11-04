@@ -1,3 +1,5 @@
+import { emailReadyForLaunch } from "./email-settings.ts";
+
 export const isLocal = () =>
   process.env.NODE_ENV !== "production" &&
   process.env.SAFFRON_DEMO_MODE === "true";
@@ -15,7 +17,6 @@ export function launchConfigured() {
     hasDatabase() &&
     process.env.LAUNCH_APPROVED === "true" &&
     !!process.env.ORDER_TRACKING_SECRET &&
-    !!process.env.RESEND_API_KEY &&
-    !!process.env.EMAIL_FROM
+    emailReadyForLaunch()
   );
 }

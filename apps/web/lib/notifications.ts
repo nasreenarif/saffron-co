@@ -1,4 +1,5 @@
 import "server-only";
+import { readEmailConfig } from "./email-settings";
 import { rpc, supabase } from "./supabase";
 import { siteOrigin, isLocal } from "./config";
 import { createHmac } from "node:crypto";
@@ -10,8 +11,7 @@ export async function sendNotifications() {
       failed: 0,
       message: "Email delivery is disabled in development.",
     };
-  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM)
-    throw new Error("Configure the email service first.");
+  const emailConfig = readEmailConfig();
   const jobs = await rpc<{ id: string; order_id: string; event: string }[]>(
     "claim_notifications",
     {},
@@ -33,10 +33,12 @@ export async function sendNotifications() {
         .update(order.idempotency_key)
         .digest("hex");
       const link = `${siteOrigin()}/track#${order.reference}:${key}`;
-      await deliverOrderEmail(
-        { apiKey: process.env.RESEND_API_KEY, from: process.env.EMAIL_FROM },
-        { id: job.id, event: job.event, order, trackingUrl: link },
-      );
+      await deliverOrderEmail(emailConfig, {
+        id: job.id,
+        event: job.event,
+        order,
+        trackingUrl: link,
+      });
       await supabase(`/rest/v1/notification_jobs?id=eq.${job.id}`, {
         method: "PATCH",
         body: JSON.stringify({ status: "sent", locked_until: null }),

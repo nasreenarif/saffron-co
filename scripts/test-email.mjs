@@ -88,3 +88,108 @@ test("provider request sends HTML/text only to the customer, retaining job id ac
     assert.ok(payload.html && payload.text);
   }
 });
+
+// Test-recipient protection must run before any network request.
+import {
+  readEmailConfig,
+  emailReadyForLaunch,
+} from "../apps/web/lib/email-settings.ts";
+const testConfig = {
+  apiKey: "test-key",
+  from: "Saffron Co. <onboarding@resend.dev>",
+  testRecipient: "test@example.com",
+};
+const emailJob = {
+  id: "restricted-test",
+  event: "confirmation",
+  order,
+  trackingUrl,
+};
+test("test sender requires a recipient and cannot open checkout", () => {
+  assert.throws(
+    () =>
+      readEmailConfig({
+        RESEND_API_KEY: "test-key",
+        EMAIL_FROM: testConfig.from,
+      }),
+    /test recipient/,
+  );
+  assert.equal(
+    emailReadyForLaunch({
+      RESEND_API_KEY: "test-key",
+      EMAIL_FROM: testConfig.from,
+    }),
+    false,
+  );
+  assert.equal(
+    emailReadyForLaunch({
+      RESEND_API_KEY: "test-key",
+      EMAIL_FROM: "orders@saffron.example",
+      EMAIL_TEST_RECIPIENT: "test@example.com",
+    }),
+    false,
+  );
+  assert.equal(
+    emailReadyForLaunch({
+      RESEND_API_KEY: "test-key",
+      EMAIL_FROM: "Saffron Co. <orders@saffron.example>",
+    }),
+    true,
+  );
+});
+test("test mode blocks other customers without redirecting their private order", async () => {
+  let calls = 0;
+  const transport = async () => {
+    calls++;
+    return new Response("{}");
+  };
+  await assert.rejects(
+    deliverOrderEmail(
+      testConfig,
+      {
+        ...emailJob,
+        order: {
+          ...order,
+          delivery: { ...order.delivery, email: "other@example.com" },
+        },
+      },
+      transport,
+    ),
+    /restricted/,
+  );
+  await assert.rejects(
+    deliverOrderEmail(
+      { ...testConfig, testRecipient: "" },
+      emailJob,
+      transport,
+    ),
+    /valid/,
+  );
+  await assert.rejects(
+    deliverOrderEmail(
+      {
+        ...testConfig,
+        from: "orders@saffron.example\r\nBcc: other@example.com",
+      },
+      emailJob,
+      transport,
+    ),
+    /Invalid/,
+  );
+  assert.equal(calls, 0);
+});
+test("allowed recipient gets a marked preview with a provider message ID", async () => {
+  const id = await deliverOrderEmail(
+    { ...testConfig, testRecipient: "TEST@example.com" },
+    { ...emailJob, preview: true },
+    async (_url, init) => {
+      const data = JSON.parse(init.body);
+      assert.deepEqual(data.to, [order.delivery.email]);
+      assert.match(data.subject, /^\[Email test\]/);
+      assert.match(data.html, /No order was placed/);
+      assert.match(data.text, /No payment or delivery is due/);
+      return Response.json({ id: "provider-preview-id" });
+    },
+  );
+  assert.equal(id, "provider-preview-id");
+});
