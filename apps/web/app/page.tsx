@@ -96,7 +96,7 @@ export default function Home() {
           </div>
           <div>
             <p>
-              A first look at our collection.
+              Explore our face washes and serums.
               <br />A little something for your morning and evening.
             </p>
             <Link className="text-link" href="/shop">
